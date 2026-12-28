@@ -1,0 +1,34 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Packaging and build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+
+# Local training / profiling outputs
+checkpoints/
+checkpoint-*.npz
+history.csv
+*.prof
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

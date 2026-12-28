@@ -931,14 +931,14 @@ Measured on this repository's benchmark machine (see
 [docs/benchmarks.md](docs/benchmarks.md) for full tables):
 
 - **Threads** have negligible startup cost and helped data-parallel training
-  (2 threads: 67.3k samples/s vs 46.2k sequential) and expert-parallel MoE
-  (2.56 ms vs 4.02 ms). For small inference models they added overhead.
+  (2 threads: 72.0k samples/s vs 56.9k sequential) and expert-parallel MoE
+  (2.87 ms vs 3.49 ms). For small inference models they added overhead.
 - **Processes** cost ~0.2–0.3 s to start and serialise models/batches/results
   on every call; they were slower than sequential for the small models
   benchmarked. They only pay off for heavier per-item computation.
 - **Single-process batching** is the simplest and often fastest lever for
-  inference: going from batch 1 to batch 128 improved throughput from 27.5k to
-  382k samples/s.
+  inference: going from batch 1 to batch 128 improved throughput from 30.3k to
+  268k samples/s.
 
 ### 10. Pruning, quantization and profiling
 
@@ -1228,6 +1228,8 @@ package and network access to fetch Iris.
 ├── LICENSE                       # MIT license
 ├── DEVELOPMENT_STATUS.md         # completed/remaining work, bugs, test & benchmark status
 ├── pyproject.toml                # package metadata and tool configuration
+├── MANIFEST.in                   # files shipped in the source distribution
+├── .gitignore                    # caches, virtualenvs and build outputs
 ├── docs/
 │   ├── architecture.md           # design, core objects, legacy fixes, MoE/parallel internals
 │   ├── api_reference.md          # public API reference
@@ -1250,7 +1252,6 @@ package and network access to fetch Iris.
 ├── examples/                     # 8 runnable example scripts
 ├── tests/                        # pytest suite
 ├── benchmarks/                   # reproducible benchmark scripts + results JSON
-├── dist/                         # built wheel and sdist (generated)
 ├── neural_network.py             # original single-file implementation (kept untouched)
 ├── main.py                       # original Iris training script (kept untouched)
 ├── iris_model.npz                # legacy trained Iris weights (kept untouched)
@@ -1270,7 +1271,7 @@ the sub-packages; each sub-package also defines its own `__all__`.
 .venv/bin/python -m pytest tests -q          # or: python -m pytest tests -q
 ```
 
-Current result: **487 passed in ~4.6 s** (Python 3.14.4, NumPy 2.5.5).
+Current result: **487 passed in ~5 s** (Python 3.14.4, NumPy 2.5.5).
 The suite covers core modules and serialization, every layer (including
 numerical gradient checks), losses/optimizers, training callbacks and
 checkpoint resume, all architectures, the MoE engine, data utilities,
@@ -1300,11 +1301,11 @@ samples, batch size 64, 4 epochs, shuffle disabled:
 
 | Backend (workers) | Epoch time | Samples/s | Max \|dW\| vs sequential |
 | --- | ---: | ---: | ---: |
-| sequential (1) | 0.089 s | 46,171 | 0 |
-| thread (2) | 0.061 s | 67,315 | 6.9e-16 |
-| thread (4) | 0.088 s | 46,688 | 2.7e-16 |
-| process (2) | 0.111 s | 36,993 | 6.9e-16 |
-| process (4) | 0.244 s | 16,788 | 2.7e-16 |
+| sequential (1) | 0.072 s | 56,863 | 0 |
+| thread (2) | 0.057 s | 72,038 | 6.9e-16 |
+| thread (4) | 0.085 s | 48,114 | 2.7e-16 |
+| process (2) | 0.114 s | 35,834 | 6.9e-16 |
+| process (4) | 0.249 s | 16,442 | 2.7e-16 |
 
 All reached the same test MSE (0.08998); process pools paid ~0.2–0.3 s of
 startup overhead.
@@ -1314,32 +1315,32 @@ batch size 128:
 
 | Backend (workers) | Mean time | Throughput | Max \|dPred\| |
 | --- | ---: | ---: | ---: |
-| sequential (1) | 8.29 ms | 247,101 samples/s | 0 |
-| thread (2 / 4) | 9.08 / 9.11 ms | ~225,000 samples/s | 0 |
-| process (2 / 4) | 414 / 545 ms | ~4,000 samples/s | 0 |
+| sequential (1) | 5.98 ms | 342,630 samples/s | 0 |
+| thread (2 / 4) | 8.84 / 15.98 ms | ~232,000 / ~128,000 samples/s | 0 |
+| process (2 / 4) | 405.80 / 568.83 ms | ~5,050 / ~3,600 samples/s | 0 |
 
-Single-process batch-size sweep on the same model: batch 1 → 74.4 ms, batch 16
-→ 9.49 ms, batch 128 → 5.36 ms, batch 2048 → 7.80 ms.
+Single-process batch-size sweep on the same model: batch 1 → 67.7 ms, batch 16
+→ 10.57 ms, batch 128 → 7.63 ms, batch 2048 → 9.04 ms.
 
 **MoE dispatch** — one `MoELayer`, 8 experts each 64→128→128→64 (265,224
 parameters stored in every configuration), 256 tokens:
 
 | Config | Forward | Forward+backward | Tokens/s | Aux loss |
 | --- | ---: | ---: | ---: | ---: |
-| sparse top-1 | 0.66 ms | 1.79 ms | 142,714 | 0.0103 |
-| sparse top-2 | 1.14 ms | 3.36 ms | 76,231 | 0.0102 |
-| dense top-1 | 3.82 ms | 9.28 ms | 27,573 | 0.0103 |
-| dense top-2 | 2.21 ms | 8.67 ms | 29,518 | 0.0102 |
-| soft (all experts) | 2.38 ms | 8.80 ms | 29,075 | 0.0000 |
+| sparse top-1 | 0.66 ms | 1.92 ms | 133,232 | 0.0103 |
+| sparse top-2 | 1.19 ms | 3.26 ms | 78,482 | 0.0102 |
+| dense top-1 | 2.24 ms | 10.68 ms | 23,964 | 0.0103 |
+| dense top-2 | 2.14 ms | 9.81 ms | 26,098 | 0.0102 |
+| soft (all experts) | 3.89 ms | 8.59 ms | 29,796 | 0.0000 |
 
-Sparse vs dense speedups (forward+backward): **5.18×** (top-1), **2.58×**
-(top-2), **4.91×** (sparse top-1 vs soft). Sparse and dense outputs matched
+Sparse vs dense speedups (forward+backward): **5.56×** (top-1), **3.01×**
+(top-2), **4.47×** (sparse top-1 vs soft). Sparse and dense outputs matched
 exactly (max difference 0.0). Parameter memory was identical across all rows
 (2,121,792 bytes of float64 parameters).
 
 **Expert-parallel MoE** (top-2, 8 experts, 256 tokens, 4 workers): plain
-4.02 ms, sequential executor 4.19 ms, thread executor 2.56 ms (~1.57× faster),
-process executor 17.18 ms; outputs and gradients matched plain execution
+3.49 ms, sequential executor 4.07 ms, thread executor 2.87 ms (~1.22× faster),
+process executor 15.02 ms; outputs and gradients matched plain execution
 (max difference 0).
 
 **MoE convergence** (8→24→4, 3,367 params, 4-class synthetic clusters, 20

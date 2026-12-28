@@ -13,7 +13,9 @@ Compares sequential, thread and process backends of:
 This benchmark uses NumPy/OpenBLAS without pinning BLAS threads.  When BLAS is
 already multi-threaded inside each worker, extra thread/process workers can
 oversubscribe the CPU; the numbers below are specific to the machine recorded
-in ``benchmarks/results/bench_parallel.json``.
+in ``benchmarks/results/all_benchmarks.json`` when run through
+``run_all.py`` (or ``benchmarks/results/bench_parallel.json`` when run
+standalone).
 """
 
 from __future__ import annotations

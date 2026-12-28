@@ -128,7 +128,7 @@ utilities (also re-exported at top level).
 
 ### Phase 12 — Tests (`tests/`)
 
-**Result: 487 passed, 0 failed in ~4.6 s** (`.venv/bin/python -m pytest tests -q`).
+**Result: 487 passed, 0 failed in ~5 s** (`.venv/bin/python -m pytest tests -q`; 4.65 s before cleanup, 5.59 s after cleanup, 5.27 s from the unpacked sdist).
 
 | File | Tests | Coverage focus |
 | --- | ---: | --- |
@@ -178,7 +178,7 @@ Bugs found and fixed during testing (all in new code, not the legacy files):
 Scripts: `common.py`, `bench_parallel.py`, `bench_moe.py`, `run_all.py`,
 `bench_pytorch_baseline.py` (optional external baseline; skipped because
 PyTorch is not installed — no PyTorch numbers are claimed). Raw JSON:
-`benchmarks/results/all_benchmarks.json` (run took 10.9 s).
+`benchmarks/results/all_benchmarks.json` (run took 10.8 s; rerun after cleanup with identical convergence metrics and parity checks).
 
 Key measured results (same environment as above; full tables and caveats in
 [docs/benchmarks.md](docs/benchmarks.md)):
@@ -188,40 +188,40 @@ batch 64, 4 epochs, shuffle disabled):
 
 | Backend (workers) | Epoch time (s) | Samples/s | Max \|dW\| vs sequential |
 | --- | ---: | ---: | ---: |
-| sequential (1) | 0.089 | 46,171 | 0 |
-| thread (2) | 0.061 | 67,315 | 6.9e-16 |
-| thread (4) | 0.088 | 46,688 | 2.7e-16 |
-| process (2) | 0.111 | 36,993 | 6.9e-16 |
-| process (4) | 0.244 | 16,788 | 2.7e-16 |
+| sequential (1) | 0.072 | 56,863 | 0 |
+| thread (2) | 0.057 | 72,038 | 6.9e-16 |
+| thread (4) | 0.085 | 48,114 | 2.7e-16 |
+| process (2) | 0.114 | 35,834 | 6.9e-16 |
+| process (4) | 0.249 | 16,442 | 2.7e-16 |
 
 All configurations reached identical test MSE (0.08998). Process pools pay
 ~0.2-0.3 s startup and serialization overhead.
 
 **Parallel inference** (64->512->256->10, 167,178 params, 2,048 samples, batch
-128): sequential 8.29 ms (247k samples/s), thread 2/4 workers 9.08/9.11 ms,
-process 2/4 workers 414/545 ms; all outputs identical (`max|dPred| = 0`).
+128): sequential 5.98 ms (343k samples/s), thread 2/4 workers 8.84/15.98 ms,
+process 2/4 workers 406/569 ms; all outputs identical (`max|dPred| = 0`).
 Process and thread parallelism did not speed up inference for this model;
-single-process batching is the main lever (batch 1: 74.4 ms vs batch 128:
-5.36 ms).
+single-process batching is the main lever (batch 1: 67.7 ms vs batch 128:
+7.63 ms).
 
 **MoE dispatch** (8 experts, 64->128->128->64, 265,224 params stored in all
 configurations, 256 tokens):
 
 | Config | Forward (ms) | Forward+backward (ms) | Tokens/s | Aux loss |
 | --- | ---: | ---: | ---: | ---: |
-| sparse top-1 | 0.66 | 1.79 | 142,714 | 0.0103 |
-| sparse top-2 | 1.14 | 3.36 | 76,231 | 0.0102 |
-| dense top-1 | 3.82 | 9.28 | 27,573 | 0.0103 |
-| dense top-2 | 2.21 | 8.67 | 29,518 | 0.0102 |
-| soft (all experts) | 2.38 | 8.80 | 29,075 | 0.0000 |
+| sparse top-1 | 0.66 | 1.92 | 133,232 | 0.0103 |
+| sparse top-2 | 1.19 | 3.26 | 78,482 | 0.0102 |
+| dense top-1 | 2.24 | 10.68 | 23,964 | 0.0103 |
+| dense top-2 | 2.14 | 9.81 | 26,098 | 0.0102 |
+| soft (all experts) | 3.89 | 8.59 | 29,796 | 0.0000 |
 
-Sparse vs dense speedups (forward+backward): **5.18x** (top-1), **2.58x**
-(top-2), **4.91x** (sparse top-1 vs soft). Sparse/dense outputs match exactly
+Sparse vs dense speedups (forward+backward): **5.56x** (top-1), **3.01x**
+(top-2), **4.47x** (sparse top-1 vs soft). Sparse/dense outputs match exactly
 (max diff 0). Parameter memory is unchanged by sparsity (2,121,792 bytes).
 
 **Expert-parallel MoE** (top-2, 8 experts, 256 tokens, 4 workers):
-plain 4.02 ms, sequential executor 4.19 ms, thread executor 2.56 ms (1.57x
-faster), process executor 17.18 ms; outputs and gradients identical to plain
+plain 3.49 ms, sequential executor 4.07 ms, thread executor 2.87 ms (1.22x
+faster), process executor 15.02 ms; outputs and gradients identical to plain
 (max diff 0).
 
 **MoE convergence** (8->24->4, 3,367 params, synthetic 4-class clusters, 20
@@ -235,22 +235,66 @@ Commands run successfully in `.venv`:
 
 ```bash
 .venv/bin/python -m build
-# -> dist/numpyforge-1.0.0-py3-none-any.whl (187,846 bytes)
-# -> dist/numpyforge-1.0.0.tar.gz (260,122 bytes)
-.venv/bin/python -m pip install --force-reinstall --no-deps .
-.venv/bin/python -m pip install --force-reinstall --no-deps -e .
+# -> dist/numpyforge-1.0.0-py3-none-any.whl (~188 KB, 84 files)
+# -> dist/numpyforge-1.0.0.tar.gz (~352 KB, 144 entries)
 ```
 
-- Wheel contains 84 files including `numpyforge/py.typed` and MIT
-  `LICENSE` in dist-info; no `tests/` in the wheel.
-- Regular install verified from `/tmp`: `numpyforge` imported from
-  `site-packages`, version `1.0.0`, all required import paths worked, quick
-  MLP/SparseMoE training, legacy `iris_model.npz` loading and parallel
-  inference checks passed.
-- Editable install verified from `/tmp`: `numpyforge.__file__` resolved to the
-  repository source tree, imports worked.
-- The `.venv` currently has NumPyForge installed in editable mode; build
-  outputs remain in `dist/`.
+- Wheel contains 84 files including `numpyforge/py.typed`, the MIT license in
+  dist-info and the updated README metadata; no `tests/` in the wheel.
+- `MANIFEST.in` makes the sdist self-contained for contributors: in addition
+  to the package it ships `tests/`, `docs/`, `examples/`, `benchmarks/`,
+  legacy compatibility files (`neural_network.py`, `main.py`,
+  `iris_model.npz`, `iris_preprocessing.npz`), `README.md`, `LICENSE` and
+  `DEVELOPMENT_STATUS.md`.
+- Wheel installed into a brand-new clean virtual environment
+  (`/tmp/opencode/audit/venv-wheel`, NumPy pulled from PyPI) and tested from
+  outside the repository: `numpyforge` resolved to the venv `site-packages`,
+  version `1.0.0`; required import paths, MLP and SparseMoE training, and
+  evaluation all worked.
+- The unpacked sdist was tested in that clean environment: all **487 tests
+  passed** from the extracted `numpyforge-1.0.0/` tree with the local package
+  imported.
+- The `.venv` keeps **NumPyForge installed in editable mode** (resolves to the
+  repository source from `/tmp`). Generated `build/`, `dist/` and
+  `numpyforge.egg-info/` are not kept in the working tree; they are ignored by
+  `.gitignore` and recreated by `python -m build`.
+
+## Repository cleanup audit (2026-12-28)
+
+A local Git history was initialised for reversibility (the repository arrived
+without `.git`):
+
+- baseline commit: `chore: baseline snapshot before repository cleanup audit`
+  (120 tracked files; `.venv/` and caches excluded);
+- cleanup commit: repository cleanup and production-readiness changes.
+
+Deleted (all recoverable from the baseline commit or regenerated on demand):
+
+- `requirements.txt` — stale legacy duplicate of `pyproject.toml` dependency
+  metadata (`datasets` was only needed by the untouched legacy `main.py`);
+  nothing in the package, tests, examples or docs imports/reads it.
+- `dist/numpyforge-1.0.0-*.{whl,tar.gz}` — old pre-cleanup build outputs;
+  rebuilt and verified after cleanup, then removed from the working tree.
+- Generated `build/`, `numpyforge.egg-info/`, `.pytest_cache/` and every
+  `__pycache__/` directory (including the root
+  `__pycache__/neural_network.cpython-314.pyc`).
+
+Retained (dependencies audited before deciding):
+
+- `neural_network.py`, `main.py`, `iris_model.npz`, `iris_preprocessing.npz`
+  — required by `tests/test_packaging.py`, `tests/test_core.py`,
+  `tests/test_parallel.py`, `examples/iris_legacy.py` and the documented
+  backward-compatibility contract (legacy checkpoint loading with exact
+  logit parity); also included in the sdist so those tests pass there.
+- `benchmarks/results/all_benchmarks.json` — raw measurements referenced by
+  tests and documentation; regenerated after cleanup.
+- `docs/*.md`, `README.md`, `DEVELOPMENT_STATUS.md` — distinct, non-duplicate
+  references (architecture, API, guides, benchmarks, status).
+- `tests/`, `examples/`, `benchmarks/` — each exercised by verification.
+
+Added/modified: `.gitignore`, `MANIFEST.in`, `README.md`,
+`DEVELOPMENT_STATUS.md`, `docs/benchmarks.md` and a stale output-filename
+reference in `benchmarks/bench_parallel.py`'s docstring.
 
 ## Known limitations and unsupported functionality
 
