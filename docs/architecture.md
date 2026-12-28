@@ -176,11 +176,13 @@ into an existing instance and also supports legacy archives:
 
 ## Legacy compatibility and fixes
 
-The original `neural_network.py` and `main.py` are kept untouched at the
-repository root for reference. NumPyForge preserves the legacy layer/optimizer
-API (`Dense`, `ReLU`, `LeakyReLU`, `Sigmoid`, `Tanh`, `Softmax`, `Dropout`,
-`BatchNorm`, `MSE`, `BinaryCrossEntropy`, `CrossEntropy`, `SGD`, `RMSProp`,
-`Adam`, `NeuralNetwork`) and can load `iris_model.npz`, but intentionally fixes
+The original implementation and compatibility fixtures are kept untouched in
+`legacy/`: `legacy/neural_network.py`, `legacy/main.py`,
+`legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`. NumPyForge
+preserves the legacy layer/optimizer API (`Dense`, `ReLU`, `LeakyReLU`,
+`Sigmoid`, `Tanh`, `Softmax`, `Dropout`, `BatchNorm`, `MSE`,
+`BinaryCrossEntropy`, `CrossEntropy`, `SGD`, `RMSProp`, `Adam`,
+`NeuralNetwork`) and can load `legacy/iris_model.npz`, but intentionally fixes
 several issues:
 
 | Legacy behaviour | Problem | NumPyForge behaviour |
@@ -201,9 +203,10 @@ Notes for users migrating legacy code:
 - Legacy `NeuralNetwork.predict(X)` returned raw logits; NumPyForge keeps
   that behaviour (`predict` never applies softmax). Use `Softmax()` on the
   output if you need probabilities.
-- `iris_model.npz` has weights at indices 0, 2, 5, 7 with `ReLU`/`Dropout` in
-  between; build the identical layer list before calling `.load(...)`.
-- Legacy `iris_preprocessing.npz` keys are `mean`, `std` and `class_names`;
+- `legacy/iris_model.npz` has weights at indices 0, 2, 5, 7 with
+  `ReLU`/`Dropout` in between; build the identical layer list before calling
+  `.load(...)`.
+- `legacy/iris_preprocessing.npz` keys are `mean`, `std` and `class_names`;
   load them directly with `np.load`.
 
 ## Mixture of Experts (MoE)

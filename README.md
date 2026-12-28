@@ -2,8 +2,9 @@
 
 **A lightweight, modular neural-network framework built on NumPy alone.**
 
-NumPyForge turns a single-file NumPy neural network (`neural_network.py`) into a
-structured, installable Python package with explicit forward/backward layers,
+NumPyForge turns a single-file NumPy neural network
+(`legacy/neural_network.py`) into a structured, installable Python package
+with explicit forward/backward layers,
 a full training loop, dense/CNN/autoencoder/VAE/Mixture-of-Experts
 architectures, parallel execution backends, pruning, simulated quantization,
 profiling and data utilities.
@@ -69,10 +70,10 @@ PyTorch and simply skips if PyTorch is not installed.
   VAEs and several Mixture-of-Experts configurations.
 - **Parallel execution.** Sequential, thread and process backends for
   data-parallel training, parallel inference and expert-parallel MoE.
-- **Backwards compatible.** The original `neural_network.py` API and its saved
-  Iris checkpoint still load, and NumPyForge reproduces the original logits
-  exactly. Several bugs in the original implementation were fixed and are
-  documented.
+- **Backwards compatible.** The original `legacy/neural_network.py` API and
+  its saved Iris checkpoint still load, and NumPyForge reproduces the original
+  logits exactly. Several bugs in the original implementation were fixed and
+  are documented.
 
 ---
 
@@ -1122,10 +1123,14 @@ round-tripping work.
 
 ## Legacy compatibility
 
-The original `neural_network.py`, `main.py`, `iris_model.npz` and
-`iris_preprocessing.npz` remain untouched at the repository root for
-reference. `numpyforge.NeuralNetwork` preserves the legacy layer-list API and
-can load the legacy Iris checkpoint, reproducing the original logits exactly
+The [`legacy/`](legacy/) directory contains the original single-file
+implementation and compatibility fixtures exactly as they were:
+`legacy/neural_network.py`, `legacy/main.py`, `legacy/iris_model.npz` and
+`legacy/iris_preprocessing.npz`. They are kept untouched for reference,
+legacy checkpoint loading and compatibility tests; the installable library
+itself lives entirely under `numpyforge/`.
+`numpyforge.NeuralNetwork` preserves the legacy layer-list API and can load
+the legacy Iris checkpoint, reproducing the original logits exactly
 (`max diff 0.0`):
 
 ```python
@@ -1144,11 +1149,11 @@ model = NeuralNetwork(
     loss=CrossEntropy(),
     optimizer=Adam(lr=0.005, weight_decay=1e-4),
 )
-model.load("iris_model.npz")             # maps legacy 0_W / 0_b / ... keys
+model.load("legacy/iris_model.npz")             # maps legacy 0_W / 0_b / ... keys
 
-prep = np.load("iris_preprocessing.npz") # mean, std, class_names
+prep = np.load("legacy/iris_preprocessing.npz") # mean, std, class_names
 X_normalized = (X_raw - prep["mean"]) / prep["std"]
-logits = model.predict(X_normalized)     # raw logits, shape (N, 3)
+logits = model.predict(X_normalized)            # raw logits, shape (N, 3)
 labels = prep["class_names"][logits.argmax(axis=1)]
 ```
 
@@ -1159,15 +1164,15 @@ labels = prep["class_names"][logits.argmax(axis=1)]
   `<idx>_mean`, `<idx>_var`) are mapped onto the new module tree by
   `model.load(...)` / `load_model_weights(...)`. Shape mismatches and
   unexpected keys raise clear errors.
-- `numpyforge.load_model("iris_model.npz")` intentionally raises `ValueError`
-  because legacy files contain no architecture metadata. Build the matching
-  model and call `.load(path)` instead.
+- `numpyforge.load_model("legacy/iris_model.npz")` intentionally raises
+  `ValueError` because legacy files contain no architecture metadata. Build
+  the matching model and call `.load(path)` instead.
 - The legacy `NeuralNetwork.predict` returned raw logits; NumPyForge keeps
   that behaviour and never applies softmax implicitly.
 - `examples/iris_legacy.py` performs the full comparison against the original
-  `neural_network.py`.
+  implementation in `legacy/neural_network.py`.
 
-### Bugs fixed relative to the original `neural_network.py`
+### Bugs fixed relative to the original `legacy/neural_network.py`
 
 The original files were intentionally not modified; NumPyForge fixes these
 issues in the new implementation (full discussion in
@@ -1204,7 +1209,7 @@ python examples/iris_legacy.py
 
 | Script | Demonstrates | Result when run in this repository |
 | --- | --- | --- |
-| `iris_legacy.py` | Loading `iris_model.npz` / `iris_preprocessing.npz` and matching `neural_network.py`. | `Max \|numpyforge - legacy\| logits: 0.000e+00`. |
+| `iris_legacy.py` | Loading `legacy/iris_model.npz` / `legacy/iris_preprocessing.npz` and matching `legacy/neural_network.py`. | `Max \|numpyforge - legacy\| logits: 0.000e+00`. |
 | `regression_mlp.py` | `MLP` regression with validation, `EarlyStopping`, `StepLR`, `CSVLogger`, save/load round-trip. | Validation RMSE 0.0839; reloaded predictions match. |
 | `classification_mlp.py` | `Sequential` Dense/BatchNorm/Dropout classifier, stratified split, confusion matrix and macro metrics. | Test accuracy 1.0000. |
 | `cnn_demo.py` | `CNNClassifier` on synthetic channels-last brightness-pattern images. | Test accuracy 1.0000 after 8 epochs. |
@@ -1214,9 +1219,10 @@ python examples/iris_legacy.py
 | `pruning_quantization_profiling.py` | 50% pruning, mask persistence, size estimate, fake quantization, benchmark and `Profiler` report. | Estimated 8-bit compression 6.29×; benchmark and per-layer profile printed. |
 
 The scripts use small synthetic data (or the saved Iris checkpoint) so they
-finish quickly without network access. `main.py` at the repository root is the
-original training script and still requires the HuggingFace `datasets`
-package and network access to fetch Iris.
+finish quickly without network access. `legacy/main.py` is the original
+training script and still requires the HuggingFace `datasets` package and
+network access to fetch Iris. The four legacy files live together in
+[`legacy/`](legacy/) and are not part of the installed `numpyforge` package.
 
 ---
 
@@ -1252,10 +1258,11 @@ package and network access to fetch Iris.
 ├── examples/                     # 8 runnable example scripts
 ├── tests/                        # pytest suite
 ├── benchmarks/                   # reproducible benchmark scripts + results JSON
-├── neural_network.py             # original single-file implementation (kept untouched)
-├── main.py                       # original Iris training script (kept untouched)
-├── iris_model.npz                # legacy trained Iris weights (kept untouched)
-└── iris_preprocessing.npz        # legacy Iris mean/std/class names (kept untouched)
+└── legacy/                       # original implementation + compatibility fixtures (untouched)
+    ├── neural_network.py         # original single-file NumPy neural network
+    ├── main.py                   # original Iris training script
+    ├── iris_model.npz            # legacy trained Iris weights
+    └── iris_preprocessing.npz    # legacy Iris mean/std/class names
 ```
 
 Public API surfaces: `numpyforge` re-exports all 249 public names defined by
@@ -1406,9 +1413,13 @@ These boundaries are intentional and documented rather than hidden:
 12. **Python 3.9–3.14 is declared, but only Python 3.14.4 was executed here.**
     Older versions are syntax-checked against Python 3.9 grammar but not run
     in CI.
-13. **Legacy `main.py`** still requires the HuggingFace `datasets` package and
-    network access for Iris. `iris_preprocessing.npz` stores only `mean`,
-    `std` and `class_names`; raw Iris data is not shipped.
+13. **Legacy main script (`legacy/main.py`)** still requires the HuggingFace
+    `datasets` package and network access for Iris.
+    `legacy/iris_preprocessing.npz` stores only `mean`, `std` and
+    `class_names`; raw Iris data is not shipped. Running `legacy/main.py`
+    writes checkpoints into the current working directory (unchanged original
+    behaviour). The `legacy/` directory itself is not part of the installed
+    wheel; use a repository checkout or the source distribution.
 14. **Benchmark scope.** Results are from one machine with unpinned BLAS
     threads, and no PyTorch comparison numbers are available (PyTorch not
     installed).
@@ -1423,10 +1434,10 @@ example from another directory.** Install the package (`pip install -e .` or
 example scripts insert the project root into `sys.path`, so they also work
 when invoked directly from the root.
 
-**Why does `load_model("iris_model.npz")` fail?** Legacy files have no
+**Why does `load_model("legacy/iris_model.npz")` fail?** Legacy files have no
 metadata. Build the matching `NeuralNetwork([...], loss=CrossEntropy(),
-optimizer=Adam(...))` and call `model.load("iris_model.npz")` (or
-`load_model_weights(model, "iris_model.npz")`). See
+optimizer=Adam(...))` and call `model.load("legacy/iris_model.npz")` (or
+`load_model_weights(model, "legacy/iris_model.npz")`). See
 [Legacy compatibility](#legacy-compatibility).
 
 **Why is my training loss not decreasing?** Check the learning rate first

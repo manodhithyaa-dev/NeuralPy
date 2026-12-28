@@ -416,8 +416,8 @@ class NeuralNetwork(Sequential):
     """Backwards-compatible model defined by an explicit list of layers.
 
     ``NeuralNetwork(layers, loss, optimizer)`` mirrors the original
-    ``neural_network.py`` API.  Loss and optimizer may be supplied here or
-    later through :meth:`compile`.
+    ``legacy/neural_network.py`` API.  Loss and optimizer may be supplied here
+    or later through :meth:`compile`.
     """
 
     def __init__(self, layers, loss=None, optimizer=None, name: str | None = None):

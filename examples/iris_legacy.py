@@ -1,15 +1,16 @@
 """Load the legacy SavedModel artefacts with NumPyForge and compare predictions.
 
-The original ``main.py`` trained ``neural_network.py`` on the Iris dataset and
-saved raw weight arrays to ``iris_model.npz`` plus feature standardisation
-statistics to ``iris_preprocessing.npz``.  This example builds the matching
-NumPyForge model, loads those files and verifies that NumPyForge reproduces
-the legacy implementation's logits exactly on a few representative inputs.
+The original ``legacy/main.py`` trained ``legacy/neural_network.py`` on the
+Iris dataset and saved raw weight arrays to ``legacy/iris_model.npz`` plus
+feature standardisation statistics to ``legacy/iris_preprocessing.npz``.  This
+example builds the matching NumPyForge model, loads those files and verifies
+that NumPyForge reproduces the legacy implementation's logits exactly on a few
+representative inputs.
 
 The raw Iris dataset itself is not shipped with the repository (the legacy
-``main.py`` downloads it through HuggingFace ``datasets``), so this script uses
-representative flower measurements to exercise the checkpoint.  Replace them
-with real Iris rows to classify actual flowers.
+``legacy/main.py`` downloads it through HuggingFace ``datasets``), so this
+script uses representative flower measurements to exercise the checkpoint.
+Replace them with real Iris rows to classify actual flowers.
 """
 
 from __future__ import annotations
@@ -20,8 +21,10 @@ import sys
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+LEGACY_DIR = os.path.join(ROOT, "legacy")
+for _path in (ROOT, LEGACY_DIR):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 from numpyforge import Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU
 
@@ -29,13 +32,13 @@ import neural_network as legacy_nn  # noqa: E402  (original single-file implemen
 
 
 def main() -> None:
-    preprocessing = np.load(os.path.join(ROOT, "iris_preprocessing.npz"))
+    preprocessing = np.load(os.path.join(LEGACY_DIR, "iris_preprocessing.npz"))
     mean = preprocessing["mean"]
     std = preprocessing["std"]
     class_names = preprocessing["class_names"]
     print("Saved class names:", list(class_names))
 
-    # Same architecture as the original training script in main.py.
+    # Same architecture as the original training script in legacy/main.py.
     model = NeuralNetwork(
         [
             Dense(4, 32),
@@ -50,7 +53,7 @@ def main() -> None:
         loss=CrossEntropy(),
         optimizer=Adam(lr=0.005, weight_decay=1e-4),
     )
-    model.load(os.path.join(ROOT, "iris_model.npz"))
+    model.load(os.path.join(LEGACY_DIR, "iris_model.npz"))
 
     # Rebuild the legacy implementation and load the same checkpoint.
     legacy = legacy_nn.NeuralNetwork(
@@ -67,7 +70,7 @@ def main() -> None:
         loss=legacy_nn.CrossEntropy(),
         optimizer=legacy_nn.Adam(lr=0.005, weight_decay=1e-4),
     )
-    legacy.load(os.path.join(ROOT, "iris_model.npz"))
+    legacy.load(os.path.join(LEGACY_DIR, "iris_model.npz"))
 
     # Representative Iris measurements (sepal length/width, petal length/width).
     raw_features = np.array(

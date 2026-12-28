@@ -266,7 +266,7 @@ def _extract_state(arrays: dict, path) -> dict:
     }
     if not raw:
         raise ValueError(f"'{path}' does not contain any model weights")
-    # Backwards compatibility with the original neural_network.py save format
+    # Backwards compatibility with the original legacy/neural_network.py format
     # ("0_W", "0_b", "2_gamma", "2_mean", ...).
     legacy = {}
     for key, value in raw.items():

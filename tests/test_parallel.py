@@ -506,9 +506,9 @@ class TestInferenceParallel:
         import os
 
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        path = os.path.join(root, "iris_model.npz")
+        path = os.path.join(root, "legacy", "iris_model.npz")
         if not os.path.exists(path):
-            pytest.skip("legacy iris_model.npz not present")
+            pytest.skip("legacy/iris_model.npz not present")
         from numpyforge import CrossEntropy, Dense, Dropout, ReLU, NeuralNetwork
 
         model = NeuralNetwork(

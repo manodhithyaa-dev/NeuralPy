@@ -157,8 +157,8 @@ rebuilt.load("model_weights.npz", load_optimizer=False, strict=True)
   used.
 - Pruning masks are saved (`mask/<name>`) and restored on load.
 - `load_model` requires the metadata written by NumPyForge. For legacy
-  `iris_model.npz`-style files construct the matching model and call
-  `model.load(path)` (or `nf.load_model_weights(model, path)`).
+  checkpoint files such as `legacy/iris_model.npz`, construct the matching
+  model and call `model.load(path)` (or `nf.load_model_weights(model, path)`).
 - `Architecture` subclasses round-trip through `get_config`/`from_config`; use
   `type(model).from_config(config)`.
 
@@ -403,15 +403,15 @@ model = NeuralNetwork(
     loss=CrossEntropy(),
     optimizer=Adam(lr=0.005, weight_decay=1e-4),
 )
-model.load("iris_model.npz")
-prep = np.load("iris_preprocessing.npz")
+model.load("legacy/iris_model.npz")
+prep = np.load("legacy/iris_preprocessing.npz")
 X_normalized = (X_raw - prep["mean"]) / prep["std"]
 logits = model.predict(X_normalized)
 labels = prep["class_names"][logits.argmax(axis=1)]
 ```
 
 See `examples/iris_legacy.py` for an executable version that also compares
-against the original `neural_network.py` outputs.
+against the original `legacy/neural_network.py` outputs.
 
 ## 11. Testing and debugging
 

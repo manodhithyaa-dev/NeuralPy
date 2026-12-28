@@ -488,10 +488,11 @@ class TestSerialization:
             optimizer=Adam(lr=0.005, weight_decay=1e-4),
         )
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        leg.load(os.path.join(root, "iris_model.npz"))
+        checkpoint = os.path.join(root, "legacy", "iris_model.npz")
+        leg.load(checkpoint)
         # Legacy keys are mapped onto the new module structure.
-        assert np.array_equal(leg.layers[0].W.data, np.load(os.path.join(root, "iris_model.npz"))["0_W"])
-        assert np.array_equal(leg.layers[5].b.data, np.load(os.path.join(root, "iris_model.npz"))["5_b"])
+        assert np.array_equal(leg.layers[0].W.data, np.load(checkpoint)["0_W"])
+        assert np.array_equal(leg.layers[5].b.data, np.load(checkpoint)["5_b"])
         out = leg.predict(np.random.default_rng(4).normal(size=(5, 4)))
         assert out.shape == (5, 3)
         assert np.all(np.isfinite(out))

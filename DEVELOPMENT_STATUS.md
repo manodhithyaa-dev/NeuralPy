@@ -124,11 +124,12 @@ utilities (also re-exported at top level).
 - `pyproject.toml` (setuptools, name `numpyforge`, version `1.0.0`, NumPy as
   only runtime dependency, `py.typed` package data, pytest config).
 - Original `neural_network.py`, `main.py`, `iris_model.npz`,
-  `iris_preprocessing.npz` left untouched at the repository root.
+  `iris_preprocessing.npz` preserved untouched in `legacy/` (see the legacy
+  organization note below).
 
 ### Phase 12 — Tests (`tests/`)
 
-**Result: 487 passed, 0 failed in ~5 s** (`.venv/bin/python -m pytest tests -q`; 4.65 s before cleanup, 5.59 s after cleanup, 5.27 s from the unpacked sdist).
+**Result: 487 passed, 0 failed in ~5 s** (`.venv/bin/python -m pytest tests -q`; 4.65 s before cleanup, 5.59 s after cleanup, 5.22 s after legacy relocation, 4.60 s from the unpacked sdist).
 
 | File | Tests | Coverage focus |
 | --- | ---: | --- |
@@ -236,24 +237,29 @@ Commands run successfully in `.venv`:
 ```bash
 .venv/bin/python -m build
 # -> dist/numpyforge-1.0.0-py3-none-any.whl (~188 KB, 84 files)
-# -> dist/numpyforge-1.0.0.tar.gz (~352 KB, 144 entries)
+# -> dist/numpyforge-1.0.0.tar.gz (~354 KB, 145 entries)
 ```
 
 - Wheel contains 84 files including `numpyforge/py.typed`, the MIT license in
   dist-info and the updated README metadata; no `tests/` in the wheel.
 - `MANIFEST.in` makes the sdist self-contained for contributors: in addition
   to the package it ships `tests/`, `docs/`, `examples/`, `benchmarks/`,
-  legacy compatibility files (`neural_network.py`, `main.py`,
-  `iris_model.npz`, `iris_preprocessing.npz`), `README.md`, `LICENSE` and
-  `DEVELOPMENT_STATUS.md`.
+  legacy compatibility files (`legacy/neural_network.py`, `legacy/main.py`,
+  `legacy/iris_model.npz`, `legacy/iris_preprocessing.npz`), `README.md`,
+  `LICENSE` and `DEVELOPMENT_STATUS.md`.
 - Wheel installed into a brand-new clean virtual environment
-  (`/tmp/opencode/audit/venv-wheel`, NumPy pulled from PyPI) and tested from
-  outside the repository: `numpyforge` resolved to the venv `site-packages`,
-  version `1.0.0`; required import paths, MLP and SparseMoE training, and
-  evaluation all worked.
+  (`/tmp/opencode/legacy-audit/venv-wheel`, NumPy and pytest pulled from PyPI)
+  and tested from outside the repository: `numpyforge` resolved to the venv
+  `site-packages`, version `1.0.0`; required import paths, MLP and SparseMoE
+  training, and evaluation all worked. The wheel contains no `legacy/`,
+  `tests/`, or `docs/` directories.
 - The unpacked sdist was tested in that clean environment: all **487 tests
   passed** from the extracted `numpyforge-1.0.0/` tree with the local package
-  imported.
+  imported. The legacy compatibility tests (`TestLegacyArtefacts`,
+  `test_legacy_iris_checkpoint_loads`, `test_legacy_batchnorm_buffer_mapping`
+  and `test_inference_parallel_on_pretrained_legacy_iris_model`) passed there
+  as well, and `examples/iris_legacy.py` reported
+  `Max |numpyforge - legacy| logits: 0.000e+00`.
 - The `.venv` keeps **NumPyForge installed in editable mode** (resolves to the
   repository source from `/tmp`). Generated `build/`, `dist/` and
   `numpyforge.egg-info/` are not kept in the working tree; they are ignored by
@@ -271,7 +277,7 @@ without `.git`):
 Deleted (all recoverable from the baseline commit or regenerated on demand):
 
 - `requirements.txt` — stale legacy duplicate of `pyproject.toml` dependency
-  metadata (`datasets` was only needed by the untouched legacy `main.py`);
+  metadata (`datasets` was only needed by the untouched `legacy/main.py`);
   nothing in the package, tests, examples or docs imports/reads it.
 - `dist/numpyforge-1.0.0-*.{whl,tar.gz}` — old pre-cleanup build outputs;
   rebuilt and verified after cleanup, then removed from the working tree.
@@ -281,11 +287,13 @@ Deleted (all recoverable from the baseline commit or regenerated on demand):
 
 Retained (dependencies audited before deciding):
 
-- `neural_network.py`, `main.py`, `iris_model.npz`, `iris_preprocessing.npz`
-  — required by `tests/test_packaging.py`, `tests/test_core.py`,
-  `tests/test_parallel.py`, `examples/iris_legacy.py` and the documented
-  backward-compatibility contract (legacy checkpoint loading with exact
-  logit parity); also included in the sdist so those tests pass there.
+- `legacy/neural_network.py`, `legacy/main.py`, `legacy/iris_model.npz`,
+  `legacy/iris_preprocessing.npz` — required by `tests/test_packaging.py`,
+  `tests/test_core.py`, `tests/test_parallel.py`, `examples/iris_legacy.py`
+  and the documented backward-compatibility contract (legacy checkpoint
+  loading with exact logit parity); also included in the sdist so those tests
+  pass there. They were originally at the repository root and were moved
+  unchanged into `legacy/` by a follow-up refactor.
 - `benchmarks/results/all_benchmarks.json` — raw measurements referenced by
   tests and documentation; regenerated after cleanup.
 - `docs/*.md`, `README.md`, `DEVELOPMENT_STATUS.md` — distinct, non-duplicate
@@ -295,6 +303,22 @@ Retained (dependencies audited before deciding):
 Added/modified: `.gitignore`, `MANIFEST.in`, `README.md`,
 `DEVELOPMENT_STATUS.md`, `docs/benchmarks.md` and a stale output-filename
 reference in `benchmarks/bench_parallel.py`'s docstring.
+
+### Legacy organization (follow-up)
+
+The four legacy files were relocated unchanged from the repository root into
+`legacy/`: `legacy/neural_network.py`, `legacy/main.py`,
+`legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`. `legacy/` holds
+the original implementation and compatibility fixtures; it is not part of the
+installed wheel, while `MANIFEST.in` includes it in the sdist so legacy tests
+run from the extracted source distribution. References were updated in
+`examples/iris_legacy.py`, `tests/test_packaging.py`, `tests/test_core.py`,
+`tests/test_parallel.py`, `MANIFEST.in`, `README.md`, `docs/architecture.md`,
+`docs/guides.md`, two docstring/comment references in `numpyforge/core/`, and
+this file. Legacy file contents and checkpoint-loading behaviour are unchanged. After
+relocation: all 487 tests and all 8 examples passed; wheel/sdist builds,
+clean-venv installation, and legacy compatibility tests from the unpacked
+sdist all passed.
 
 ## Known limitations and unsupported functionality
 
@@ -334,12 +358,16 @@ These are deliberate, documented boundaries — not hidden failures:
 8. **`Model.fit` history does not include training-set accuracy/metrics per
    epoch.** It records `loss`, `data_loss`, `reg_loss`, `lr`, `time` and
    validation metrics; use `evaluate`/`predict` for dataset-level metrics.
-9. **Legacy files and `main.py`.** `numpyforge.load_model` rejects
-   metadata-less legacy archives; construct the matching `NeuralNetwork` and
-   call `.load()` (or `load_model_weights`). The untouched legacy `main.py`
-   still requires the HuggingFace `datasets` package and network access for the
-   Iris dataset; `iris_preprocessing.npz` only stores `mean`, `std`,
-   `class_names`.
+9. **Legacy files and `legacy/main.py`.** The original implementation and
+   compatibility fixtures live untouched in `legacy/` and are not part of the
+   installed wheel (they are included in the sdist for tests). Legacy scripts
+   such as `legacy/main.py` therefore require a repository checkout or
+   extracted sdist. `numpyforge.load_model` rejects metadata-less legacy
+   archives; construct the matching `NeuralNetwork` and call `.load()` (or
+   `load_model_weights`). The untouched `legacy/main.py` still requires the
+   HuggingFace `datasets` package and network access for the Iris dataset, and
+   writes its checkpoints to the current working directory;
+   `legacy/iris_preprocessing.npz` only stores `mean`, `std`, `class_names`.
 10. **No GPU support, no real sparse kernels, no ONNX/TorchScript export.**
     `model.export` means saving a metadata + weights archive without optimizer
     state. Everything runs on CPU with NumPy/BLAS.
@@ -356,16 +384,17 @@ These are deliberate, documented boundaries — not hidden failures:
 
 - None open within the tested scope; the full test suite passes (487 tests).
 - Previously identified bugs in the new implementation were fixed as listed
-  above. The legacy `neural_network.py` and `main.py` were intentionally not
-  modified, so their original limitations (global RNG, overwritten gradients,
-  decoupled decay in `Adam`, missing validation, etc.) remain in those files;
+  above. The files in `legacy/` (`neural_network.py` and `main.py`) were
+  intentionally not modified, so their original limitations (global RNG,
+  overwritten gradients, decoupled decay in `Adam`, missing validation, etc.)
+  remain in those files;
   see [docs/architecture.md](docs/architecture.md#legacy-compatibility-and-fixes)
   for the full list and how NumPyForge addresses them.
 
 ## Remaining work / possible future improvements
 
 - Larger end-to-end validation on real datasets (e.g. MNIST-like data or the
-  Iris dataset via the legacy `main.py` path when network access is available),
+  Iris dataset via `legacy/main.py` when network access is available),
   including accuracy/loss curves beyond smoke tests.
 - Optional autodiff or a higher-level autograd engine (currently explicit
   backwards only).

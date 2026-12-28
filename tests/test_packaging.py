@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib
 import importlib.resources
+import importlib.util
 import pathlib
 
 import numpy as np
@@ -23,6 +24,7 @@ from numpyforge import (
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+LEGACY_DIR = ROOT / "legacy"
 SUBPACKAGES = [
     "core",
     "layers",
@@ -196,21 +198,31 @@ class TestLegacyArtefacts:
             optimizer=Adam(lr=0.005, weight_decay=1e-4),
         )
 
+    @staticmethod
+    def _load_legacy_module():
+        spec = importlib.util.spec_from_file_location(
+            "legacy_neural_network", LEGACY_DIR / "neural_network.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
     def test_legacy_files_exist_and_original_sources_untouched(self):
         for name in ("neural_network.py", "main.py", "iris_model.npz", "iris_preprocessing.npz"):
-            assert (ROOT / name).is_file(), name
+            assert (LEGACY_DIR / name).is_file(), name
+            assert not (ROOT / name).exists(), f"{name} should live under legacy/"
         # Original modules are standalone and do not import numpyforge.
-        original = (ROOT / "neural_network.py").read_text(encoding="utf-8")
+        original = (LEGACY_DIR / "neural_network.py").read_text(encoding="utf-8")
         assert "import numpyforge" not in original and "from numpyforge" not in original
         assert "class NeuralNetwork" in original
-        main_src = (ROOT / "main.py").read_text(encoding="utf-8")
+        main_src = (LEGACY_DIR / "main.py").read_text(encoding="utf-8")
         assert "from neural_network import" in main_src
         assert "from numpyforge" not in main_src
 
     def test_iris_checkpoint_matches_legacy_implementation(self):
-        legacy_nn = importlib.import_module("neural_network")
+        legacy_nn = self._load_legacy_module()
         model = self._build_legacy_model()
-        model.load(str(ROOT / "iris_model.npz"))
+        model.load(str(LEGACY_DIR / "iris_model.npz"))
         legacy = legacy_nn.NeuralNetwork(
             layers=[
                 legacy_nn.Dense(4, 32), legacy_nn.ReLU(),
@@ -221,14 +233,14 @@ class TestLegacyArtefacts:
             loss=legacy_nn.CrossEntropy(),
             optimizer=legacy_nn.Adam(lr=0.005, weight_decay=1e-4),
         )
-        legacy.load(str(ROOT / "iris_model.npz"))
-        raw = np.load(ROOT / "iris_model.npz")
+        legacy.load(str(LEGACY_DIR / "iris_model.npz"))
+        raw = np.load(LEGACY_DIR / "iris_model.npz")
         assert set(raw.files) == {"0_W", "0_b", "2_W", "2_b", "5_W", "5_b", "7_W", "7_b"}
         for idx, layer in ((0, 0), (2, 2), (5, 5), (7, 7)):
             assert np.array_equal(model.layers[layer].W.data, raw[f"{idx}_W"])
             assert np.array_equal(model.layers[layer].b.data, raw[f"{idx}_b"])
 
-        prep = np.load(ROOT / "iris_preprocessing.npz")
+        prep = np.load(LEGACY_DIR / "iris_preprocessing.npz")
         assert set(prep.files) == {"mean", "std", "class_names"}
         assert prep["mean"].shape == (4,) and prep["std"].shape == (4,)
         assert len(prep["class_names"]) == 3
@@ -243,12 +255,12 @@ class TestLegacyArtefacts:
 
     def test_legacy_loader_errors_and_weight_loader(self, tmp_path):
         with pytest.raises(ValueError, match="metadata"):
-            load_model(str(ROOT / "iris_model.npz"))
+            load_model(str(LEGACY_DIR / "iris_model.npz"))
         # load_model_weights works directly on a pre-built model too.
         model = self._build_legacy_model()
-        load_model_weights(model, str(ROOT / "iris_model.npz"))
+        load_model_weights(model, str(LEGACY_DIR / "iris_model.npz"))
         assert np.array_equal(
-            model.layers[0].W.data, np.load(ROOT / "iris_model.npz")["0_W"]
+            model.layers[0].W.data, np.load(LEGACY_DIR / "iris_model.npz")["0_W"]
         )
         # Legacy NeuralNetwork defaults to Adam when only a loss is supplied.
         legacy_default_opt = NeuralNetwork([Dense(4, 3, seed=0)], loss=CrossEntropy())
@@ -257,7 +269,7 @@ class TestLegacyArtefacts:
         # A model with the wrong layer layout is rejected with a clear error.
         wrong = NeuralNetwork([Dense(4, 3)], loss=CrossEntropy())
         with pytest.raises((ValueError, KeyError)):
-            wrong.load(str(ROOT / "iris_model.npz"))
+            wrong.load(str(LEGACY_DIR / "iris_model.npz"))
         # New-format archive saved to disk can be loaded with load_model.
         save_path = tmp_path / "fresh.npz"
         model.save(str(save_path))
