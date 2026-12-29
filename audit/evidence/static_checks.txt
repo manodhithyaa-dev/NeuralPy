@@ -1,0 +1,6 @@
+=== compileall ===
+compileall: OK
+
+=== import all subpackages/modules ===
+imported 77 modules
+all imports OK

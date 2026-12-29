@@ -1,0 +1,13 @@
+PASS DataParallelRunner thread gradient parity max_err=1.11e-16
+PASS DataParallelRunner process gradient parity max_err=1.11e-16
+PASS InferenceParallel thread parity+order max_err=0.00e+00
+PASS InferenceParallel process parity+order max_err=0.00e+00
+PASS ExpertParallelExecutor sequential parity max_err=0.00e+00
+PASS ExpertParallelExecutor thread parity max_err=0.00e+00
+PASS ExpertParallelExecutor process parity max_err=0.00e+00
+PASS ExpertParallelExecutor process param-grad accumulation max_err=0.00e+00
+PASS ThreadBackend use-after-close raises 
+PASS SequentialBackend use-after-close raises 
+PASS Worker exception propagates 
+
+TOTAL=11 PASS=11 FAIL=0

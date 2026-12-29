@@ -1,0 +1,25 @@
+PASS roundtrip sequential max_err=0.00e+00
+PASS roundtrip mlp max_err=0.00e+00
+PASS roundtrip sparsemoe max_err=0.00e+00
+PASS mask persistence 
+Traceback (most recent call last):
+  File "/tmp/opencode/serialization_verify.py", line 135, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/opencode/serialization_verify.py", line 61, in main
+    m.train_step(X, rng.normal(size=(8, 3)))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/manodhithyaa/Downloads/neural_networks/numpyforge/core/model.py", line 157, in train_step
+    data_loss, grad = self.compute_loss(output, y)
+                      ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/manodhithyaa/Downloads/neural_networks/numpyforge/core/model.py", line 91, in compute_loss
+    return self.loss_fn(pred, y)
+           ~~~~~~~~~~~~^^^^^^^^^
+  File "/home/manodhithyaa/Downloads/neural_networks/numpyforge/losses/regression.py", line 17, in __call__
+    p, t = align_regression_targets(pred, y, "MSE")
+           ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/manodhithyaa/Downloads/neural_networks/numpyforge/losses/base.py", line 53, in align_regression_targets
+    raise ValueError(
+        f"{name}: prediction shape {np.shape(pred)} does not match target shape {np.shape(y)}"
+    )
+ValueError: MSE: prediction shape (8, 8) does not match target shape (8, 3)
