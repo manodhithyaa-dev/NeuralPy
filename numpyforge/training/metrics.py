@@ -12,8 +12,31 @@ from ..losses.classification import BinaryCrossEntropy, CrossEntropy
 def _labels_from_logits(y_pred) -> np.ndarray:
     arr = np.asarray(y_pred)
     if arr.ndim == 2:
+        if arr.shape[1] == 0:
+            raise ValueError("y_pred class dimension must be non-empty")
         return np.argmax(arr, axis=1)
     return arr
+
+
+def _as_integer_labels(values, name: str) -> np.ndarray:
+    arr = np.asarray(values)
+    if arr.ndim != 1:
+        raise ValueError(f"{name} must be a 1-D label array, got shape {arr.shape}")
+    if arr.size == 0:
+        raise ValueError(f"{name} must not be empty")
+    if arr.dtype == object or arr.dtype.kind in ("U", "S", "V"):
+        raise TypeError(f"{name} must contain integer labels, got dtype {arr.dtype}")
+    if np.issubdtype(arr.dtype, np.bool_):
+        raise TypeError(f"{name} must contain integer labels, got bool")
+    if np.issubdtype(arr.dtype, np.integer):
+        return arr.astype(np.int64, copy=False)
+    if np.issubdtype(arr.dtype, np.floating):
+        if not np.all(np.isfinite(arr)):
+            raise ValueError(f"{name} contains non-finite labels")
+        if not np.all(arr == np.floor(arr)):
+            raise ValueError(f"{name} must contain integer-valued labels, got fractional values")
+        return arr.astype(np.int64)
+    raise TypeError(f"{name} must contain integer labels, got dtype {arr.dtype}")
 
 
 def accuracy_score(y_true, y_pred) -> float:
@@ -35,12 +58,20 @@ def accuracy_score(y_true, y_pred) -> float:
 
 def confusion_matrix(y_true, y_pred, num_classes: int | None = None) -> np.ndarray:
     """Integer confusion matrix ``[true, predicted]``."""
-    y_true = np.asarray(y_true).astype(np.int64).reshape(-1)
-    pred = _labels_from_logits(y_pred).astype(np.int64).reshape(-1)
+    y_true = _as_integer_labels(y_true, "y_true")
+    pred = _as_integer_labels(_labels_from_logits(y_pred), "y_pred")
     if y_true.shape != pred.shape:
         raise ValueError("y_true and y_pred must have the same number of samples")
     if num_classes is None:
         num_classes = int(max(y_true.max(), pred.max())) + 1
+    else:
+        if (
+            isinstance(num_classes, (bool, np.bool_))
+            or not isinstance(num_classes, (int, np.integer))
+            or num_classes <= 0
+        ):
+            raise ValueError(f"num_classes must be a positive integer or None, got {num_classes!r}")
+        num_classes = int(num_classes)
     if np.any(y_true < 0) or np.any(y_true >= num_classes) or np.any(pred < 0) or np.any(pred >= num_classes):
         raise ValueError("labels out of range for confusion matrix")
     cm = np.zeros((num_classes, num_classes), dtype=np.int64)
@@ -50,9 +81,7 @@ def confusion_matrix(y_true, y_pred, num_classes: int | None = None) -> np.ndarr
 
 def precision_recall_f1(y_true, y_pred, average: str = "macro"):
     """Precision, recall and F1 for binary or multiclass label predictions."""
-    y_true = np.asarray(y_true).astype(np.int64).reshape(-1)
-    pred = _labels_from_logits(y_pred).astype(np.int64).reshape(-1)
-    cm = confusion_matrix(y_true, pred)
+    cm = confusion_matrix(y_true, y_pred)
     tp = np.diag(cm).astype(np.float64)
     fp = cm.sum(axis=0) - tp
     fn = cm.sum(axis=1) - tp
@@ -104,7 +133,15 @@ class BinaryAccuracy(Metric):
     name = "binary_accuracy"
 
     def __init__(self, threshold: float = 0.5):
-        self.threshold = float(threshold)
+        if isinstance(threshold, (bool, np.bool_)):
+            raise TypeError("threshold must be a real number")
+        try:
+            threshold = float(threshold)
+        except (TypeError, ValueError) as exc:
+            raise TypeError("threshold must be a real number") from exc
+        if not np.isfinite(threshold):
+            raise ValueError(f"threshold must be finite, got {threshold}")
+        self.threshold = threshold
 
     def __call__(self, y_true, y_pred, loss_fn=None) -> float:
         t = np.asarray(y_true)
@@ -113,6 +150,8 @@ class BinaryAccuracy(Metric):
             p = p.reshape(t.shape)
         if p.shape != t.shape:
             raise ValueError(f"BinaryAccuracy: shapes {t.shape} and {p.shape} do not match")
+        if t.size == 0:
+            raise ValueError("BinaryAccuracy received empty inputs")
         if isinstance(loss_fn, BinaryCrossEntropy):
             p = sigmoid(p)  # model outputs logits for BCE
         return float(np.mean((p >= self.threshold).astype(np.float64) == t))
@@ -128,6 +167,8 @@ class MeanSquaredError(Metric):
             p = p.reshape(t.shape)
         if p.shape != t.shape:
             raise ValueError(f"MSE metric: shapes {t.shape} and {p.shape} do not match")
+        if t.size == 0:
+            raise ValueError("MeanSquaredError received empty inputs")
         return float(np.mean((p - t) ** 2))
 
 
@@ -141,6 +182,8 @@ class MeanAbsoluteError(Metric):
             p = p.reshape(t.shape)
         if p.shape != t.shape:
             raise ValueError(f"MAE metric: shapes {t.shape} and {p.shape} do not match")
+        if t.size == 0:
+            raise ValueError("MeanAbsoluteError received empty inputs")
         return float(np.mean(np.abs(p - t)))
 
 
@@ -154,6 +197,8 @@ class R2Score(Metric):
             p = p.reshape(t.shape)
         if p.shape != t.shape:
             raise ValueError(f"R2Score: shapes {t.shape} and {p.shape} do not match")
+        if t.size == 0:
+            raise ValueError("R2Score received empty inputs")
         ss_res = float(np.sum((t - p) ** 2))
         ss_tot = float(np.sum((t - t.mean()) ** 2))
         if ss_tot == 0.0:
@@ -205,9 +250,12 @@ def compute_metrics(y_true, y_pred, loss_fn=None, metrics=None) -> dict:
         metric_objs = [get_metric(m) for m in metrics]
     results = {}
     for m in metric_objs:
-        name = getattr(m, "name", None) or getattr(m, "__name__", "metric")
-        if name in results:
-            name = f"{name}_2"
+        base = getattr(m, "name", None) or getattr(m, "__name__", "metric")
+        name = base
+        suffix = 1
+        while name in results:
+            suffix += 1
+            name = f"{base}_{suffix}"
         results[name] = float(m(y_true, y_pred, loss_fn))
     return results
 
@@ -254,7 +302,12 @@ def evaluate_predictions(model, x, y, batch_size=None, metrics=None, return_dict
     y_pred = np.concatenate(outputs, axis=0) if len(outputs) > 1 else outputs[0]
     data_loss = data_total / n
     aux_loss = aux_total / n
-    total_loss = data_loss + aux_loss
+    # Regularization is a global (non-per-sample) penalty; include it once so
+    # that ``loss`` matches the training objective and the documented behaviour
+    # (``loss == data_loss + aux_loss + regularization``).  ``add_grads=False``
+    # keeps evaluation free of side effects.
+    reg_loss = float(model.regularization_loss(add_grads=False))
+    total_loss = data_loss + aux_loss + reg_loss
     if not return_dict:
         return float(total_loss)
     result = {"loss": float(total_loss), "data_loss": float(data_loss), "aux_loss": float(aux_loss)}

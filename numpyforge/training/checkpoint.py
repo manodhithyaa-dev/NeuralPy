@@ -8,20 +8,73 @@ from pathlib import Path
 import numpy as np
 
 from ..core.serialization import (
+    _MASK_PREFIX,
     _META_KEY,
     _OPT_PREFIX,
     _STATE_PREFIX,
     _flatten_optimizer_state,
     _json_default,
     _model_metadata,
+    _optimizer_config_updates,
+    _optimizer_to_meta,
     _read_archive,
     _resolve_save_path,
     _unflatten_optimizer_state,
     load_model_weights,
 )
-from .callbacks import Callback, metric_improved, resolve_monitor_mode
+from .callbacks import Callback, _validation_pending, metric_improved, resolve_monitor_mode
 
 CHECKPOINT_FORMAT = "numpyforge.checkpoint"
+
+
+def _validate_scheduler_state(scheduler, state) -> None:
+    from .scheduler import _validate_scheduler_state_dict
+
+    try:
+        _validate_scheduler_state_dict(scheduler, state)
+    except ValueError:
+        raise
+
+
+def _validate_callback_state(cb, state) -> None:
+    if not isinstance(state, dict):
+        raise ValueError(f"Corrupted callback state for {type(cb).__name__}: expected a dict")
+    for key, value in state.items():
+        if not isinstance(key, str):
+            raise ValueError("Corrupted callback state: keys must be strings")
+        if value is not None and not isinstance(value, (bool, int, float, str, np.integer, np.floating)):
+            raise ValueError(
+                f"Corrupted callback state field '{key}' for {type(cb).__name__}: "
+                f"expected a scalar, got {type(value).__name__}"
+            )
+    name = type(cb).__name__
+    if name == "EarlyStopping":
+        if "wait" in state:
+            wait = state["wait"]
+            if isinstance(wait, (bool, np.bool_)) or not isinstance(wait, (int, np.integer)):
+                raise ValueError("Corrupted EarlyStopping callback state: 'wait' must be an integer")
+        for key in ("best_epoch", "stopped_epoch"):
+            if state.get(key) is not None:
+                val = state[key]
+                if isinstance(val, (bool, np.bool_)) or not isinstance(val, (int, np.integer)):
+                    raise ValueError(f"Corrupted EarlyStopping callback state: '{key}' must be an integer or None")
+    elif name in ("ModelCheckpoint", "BestModelCheckpoint"):
+        if state.get("best_epoch") is not None:
+            val = state["best_epoch"]
+            if isinstance(val, (bool, np.bool_)) or not isinstance(val, (int, np.integer)):
+                raise ValueError(f"Corrupted {name} callback state: 'best_epoch' must be an integer or None")
+
+
+def _validate_rng_state(rng_state) -> None:
+    if rng_state is None:
+        return
+    if not isinstance(rng_state, dict):
+        raise ValueError(f"Corrupted RNG state: expected a dict, got {type(rng_state).__name__}")
+    try:
+        probe = np.random.default_rng(0)
+        probe.bit_generator.state = rng_state
+    except Exception as exc:  # numpy raises several error types for malformed state
+        raise ValueError(f"Corrupted RNG state in checkpoint: {exc}") from exc
 
 
 def save_training_checkpoint(
@@ -43,6 +96,13 @@ def save_training_checkpoint(
     history, the trainer RNG state and the epoch number.
     """
     arrays = {f"{_STATE_PREFIX}{k}": np.asarray(v) for k, v in model.state_dict().items()}
+    # Pruning masks are not part of state_dict; store them so restored models
+    # retain their masks through load_model_weights (which treats them as
+    # authoritative when present).
+    for name, param in model.named_parameters():
+        mask = getattr(param, "mask", None)
+        if mask is not None:
+            arrays[f"{_MASK_PREFIX}{name}"] = np.asarray(mask, dtype=bool)
     optimizer = optimizer if optimizer is not None else getattr(model, "optimizer", None)
     if include_optimizer and optimizer is not None:
         arrays.update(_flatten_optimizer_state(optimizer))
@@ -61,6 +121,10 @@ def save_training_checkpoint(
         "rng_state": None if rng is None else rng.bit_generator.state,
         "extra": extra or {},
     }
+    if include_optimizer and optimizer is not None:
+        # Serialize the optimizer that actually produced the flattened state,
+        # which may be an explicit override of ``model.optimizer``.
+        meta["model"]["optimizer"] = _optimizer_to_meta(optimizer)
     arrays[_META_KEY] = np.array(json.dumps(meta, default=_json_default))
     out_path = _resolve_save_path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,36 +156,104 @@ def load_training_checkpoint(
     arrays, meta, resolved = _read_archive(path)
     if meta is None or meta.get("format") != CHECKPOINT_FORMAT:
         raise ValueError(f"'{resolved}' is not a NumPyForge training checkpoint")
-    load_model_weights(model, resolved, strict=strict, load_optimizer=False)
     optimizer = optimizer if optimizer is not None else getattr(model, "optimizer", None)
     opt_arrays = {k: v for k, v in arrays.items() if k.startswith(_OPT_PREFIX)}
-    if load_optimizer and optimizer is not None and opt_arrays:
-        payload = {"state": _unflatten_optimizer_state(opt_arrays)}
-        opt_meta = (meta.get("model") or {}).get("optimizer") or {}
-        if opt_meta.get("type") not in (None, type(optimizer).__name__):
+    # Validate everything that can fail before mutating the model/optimizer/
+    # scheduler/callbacks/RNG so a rejected checkpoint is atomic.
+    epoch = meta.get("epoch", 0)
+    if isinstance(epoch, (bool, np.bool_)) or not isinstance(epoch, (int, np.integer)) or epoch < 0:
+        raise ValueError(f"Corrupted checkpoint epoch: expected a non-negative integer, got {epoch!r}")
+    epoch = int(epoch)
+    history = meta.get("history", {})
+    if history is None:
+        history = {}
+    if not isinstance(history, dict) or any(not isinstance(v, list) for v in history.values()):
+        raise ValueError("Corrupted checkpoint history: expected a dict of lists")
+    extra = meta.get("extra", {})
+    if extra is None:
+        extra = {}
+    if not isinstance(extra, dict):
+        raise ValueError(f"Corrupted checkpoint extra metadata: expected a dict, got {type(extra).__name__}")
+    model_meta = meta.get("model", {})
+    if model_meta is None:
+        model_meta = {}
+    if not isinstance(model_meta, dict):
+        raise ValueError("Corrupted checkpoint model metadata: expected a dict")
+    opt_meta = model_meta.get("optimizer")
+    if opt_meta is not None and not isinstance(opt_meta, dict):
+        raise ValueError("Corrupted checkpoint optimizer metadata: expected a dict")
+    opt_payload = None
+    opt_config_updates = None
+    if load_optimizer and optimizer is not None and (opt_arrays or opt_meta is not None):
+        if opt_meta is not None and opt_meta.get("type") not in (None, type(optimizer).__name__):
             raise ValueError(
                 f"Checkpoint optimizer '{opt_meta.get('type')}' does not match '{type(optimizer).__name__}'"
             )
-        for key in ("lr", "weight_decay"):
-            if key in opt_meta.get("config", {}):
-                payload[key] = opt_meta["config"][key]
-        optimizer.load_state_dict(payload)
-    if scheduler is not None and meta.get("scheduler") is not None:
-        scheduler.load_state_dict(meta["scheduler"])
-    restored = []
-    saved_cb = {item["index"]: item for item in meta.get("callbacks", [])}
+        opt_payload = {"state": _unflatten_optimizer_state(opt_arrays)}
+        if opt_meta is not None:
+            cfg = opt_meta.get("config", {})
+            if cfg is None:
+                cfg = {}
+            if not isinstance(cfg, dict):
+                raise ValueError("Corrupted checkpoint optimizer config: expected a dict")
+            opt_config_updates = _optimizer_config_updates(opt_meta)
+            for key in ("lr", "weight_decay"):
+                if key in cfg:
+                    opt_payload[key] = cfg[key]
+        from ..core.serialization import _prepare_optimizer_payload
+
+        opt_payload = _prepare_optimizer_payload(model, opt_payload)
+    sched_state = meta.get("scheduler")
+    if scheduler is not None and sched_state is not None:
+        _validate_scheduler_state(scheduler, sched_state)
+    saved_cb_raw = meta.get("callbacks", [])
+    if saved_cb_raw is None:
+        saved_cb_raw = []
+    if not isinstance(saved_cb_raw, list):
+        raise ValueError("Corrupted checkpoint callbacks metadata: expected a list")
+    saved_cb = {}
+    for item in saved_cb_raw:
+        if not isinstance(item, dict):
+            raise ValueError("Corrupted checkpoint callback entry: expected a dict")
+        if "index" not in item or "type" not in item or "state" not in item:
+            raise ValueError("Corrupted checkpoint callback entry: missing index/type/state")
+        idx = item["index"]
+        if isinstance(idx, (bool, np.bool_)) or not isinstance(idx, (int, np.integer)) or idx < 0:
+            raise ValueError(f"Corrupted checkpoint callback index: {idx!r}")
+        if not isinstance(item["type"], str) or not item["type"]:
+            raise ValueError("Corrupted checkpoint callback type")
+        if not isinstance(item["state"], dict):
+            raise ValueError("Corrupted checkpoint callback state: expected a dict")
+        if int(idx) in saved_cb:
+            raise ValueError(f"Duplicate callback index {idx} in checkpoint")
+        saved_cb[int(idx)] = item
+    matched_callbacks = []
     for i, cb in enumerate(callbacks or []):
         item = saved_cb.get(i)
         if item is None or item["type"] != type(cb).__name__ or not hasattr(cb, "set_checkpoint_state"):
             continue
-        cb.set_checkpoint_state(item["state"])
+        _validate_callback_state(cb, item["state"])
+        matched_callbacks.append((cb, item["state"]))
+    rng_state = meta.get("rng_state")
+    _validate_rng_state(rng_state)
+    load_model_weights(model, resolved, strict=strict, load_optimizer=False)
+    if opt_payload is not None:
+        optimizer.load_state_dict(opt_payload)
+        if opt_config_updates:
+            for key, value in opt_config_updates.items():
+                setattr(optimizer, key, value)
+    if scheduler is not None and sched_state is not None:
+        scheduler.load_state_dict(sched_state)
+    restored = []
+    for cb, state in matched_callbacks:
+        cb.set_checkpoint_state(state)
         restored.append(type(cb).__name__)
-    if rng is not None and meta.get("rng_state") is not None:
-        rng.bit_generator.state = meta["rng_state"]
+    if rng is not None and rng_state is not None:
+        rng.bit_generator.state = rng_state
     return {
-        "epoch": int(meta.get("epoch", 0)),
-        "history": meta.get("history", {}),
-        "extra": meta.get("extra", {}),
+        "epoch": epoch,
+        "history": history,
+        "extra": extra,
         "meta": meta,
         "callbacks_restored": restored,
     }
@@ -169,7 +301,10 @@ class BestModelCheckpoint(Callback):
         self.filepath = str(filepath)
         self.monitor = monitor
         self.mode = resolve_monitor_mode(mode, monitor)
-        self.min_delta = float(min_delta)
+        min_delta = float(min_delta)
+        if not np.isfinite(min_delta) or min_delta < 0:
+            raise ValueError(f"min_delta must be finite and non-negative, got {min_delta}")
+        self.min_delta = min_delta
         self.best = None
         self.best_epoch = None
         self.best_path = None
@@ -177,6 +312,7 @@ class BestModelCheckpoint(Callback):
     def on_train_begin(self, trainer):
         self.best = None
         self.best_epoch = None
+        self.best_path = None
 
     def get_checkpoint_state(self) -> dict:
         return {"best": self.best, "best_epoch": self.best_epoch}
@@ -188,15 +324,22 @@ class BestModelCheckpoint(Callback):
     def on_epoch_end(self, trainer):
         values = trainer.history.get(self.monitor)
         if not values:
+            if _validation_pending(trainer):
+                return
             raise ValueError(f"BestModelCheckpoint monitor '{self.monitor}' not found in history")
         value = values[-1]
         if value is None:
             return
         value = float(value)
+        if not np.isfinite(value):
+            # Not computed this epoch (e.g. validation_freq > 1); skip.
+            return
         if metric_improved(value, self.best, self.mode, self.min_delta):
+            path = trainer.save_checkpoint(self.filepath)
+            # Record the improvement only after the checkpoint was written.
             self.best = value
             self.best_epoch = trainer.epoch
-            self.best_path = trainer.save_checkpoint(self.filepath)
+            self.best_path = path
 
 
 __all__ = [

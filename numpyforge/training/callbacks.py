@@ -18,8 +18,34 @@ def resolve_monitor_mode(mode: str, monitor: str) -> str:
     raise ValueError(f"mode must be 'auto', 'min' or 'max', got {mode!r}")
 
 
+def _validation_pending(trainer) -> bool:
+    """True when validation is configured but has not produced metrics yet.
+
+    With ``validation_freq > 1`` the first epoch(s) run no validation, so a
+    ``val_*`` monitor is legitimately absent from the history until the first
+    validation epoch.  Callbacks use this to skip those epochs instead of
+    raising "monitor not found".
+    """
+    if not getattr(trainer, "validation_active", False):
+        return False
+    freq = getattr(trainer, "validation_freq", 1)
+    epoch = getattr(trainer, "epoch", 0)
+    return freq > 1 and epoch % freq != 0
+
+
 def metric_improved(current: float, best: float | None, mode: str, min_delta: float) -> bool:
+    """Return whether ``current`` improves on ``best``.
+
+    Non-finite values never count as improvements; the first finite value is
+    always an improvement when there is no finite incumbent best.
+    """
+    current = float(current)
+    if not np.isfinite(current):
+        return False
     if best is None:
+        return True
+    best = float(best)
+    if not np.isfinite(best):
         return True
     if mode == "min":
         return current < best - min_delta
@@ -110,7 +136,10 @@ class ModelCheckpoint(Callback):
         self.monitor = monitor
         self.mode = resolve_monitor_mode(mode, monitor)
         self.save_best_only = bool(save_best_only)
-        self.min_delta = float(min_delta)
+        min_delta = float(min_delta)
+        if not np.isfinite(min_delta) or min_delta < 0:
+            raise ValueError(f"min_delta must be finite and non-negative, got {min_delta}")
+        self.min_delta = min_delta
         self.verbose = int(verbose)
         self.best = None
         self.best_epoch = None
@@ -137,6 +166,8 @@ class ModelCheckpoint(Callback):
     def on_epoch_end(self, trainer):
         values = trainer.history.get(self.monitor)
         if not values:
+            if _validation_pending(trainer):
+                return
             raise ValueError(
                 f"ModelCheckpoint monitor '{self.monitor}' not found in history keys {sorted(trainer.history)}"
             )
@@ -144,14 +175,19 @@ class ModelCheckpoint(Callback):
         if value is None:
             return
         value = float(value)
+        if not np.isfinite(value):
+            # Not computed this epoch (e.g. validation_freq > 1); skip.
+            return
         improved = metric_improved(value, self.best, self.mode, self.min_delta)
-        if improved:
-            self.best = value
-            self.best_epoch = trainer.epoch
         if self.save_best_only and not improved:
             return
         path = self._format_path(trainer, value)
         saved = save_model(trainer.model, path, include_optimizer=True)
+        # Only record the new "best" after the file was written successfully,
+        # so a failed save does not advance the improvement bookkeeping.
+        if improved:
+            self.best = value
+            self.best_epoch = trainer.epoch
         self.saved_paths.append(saved)
         if self.verbose:
             print(f"ModelCheckpoint: saved {saved} (epoch {trainer.epoch}, {self.monitor}={value:.6g})")
@@ -161,6 +197,8 @@ class CSVLogger(Callback):
     """Append one row of history values per epoch to a CSV file."""
 
     def __init__(self, filename, separator: str = ",", append: bool = False):
+        if not isinstance(separator, str) or len(separator) != 1:
+            raise ValueError(f"separator must be a single-character string, got {separator!r}")
         self.filename = os.fspath(filename)
         self.separator = separator
         self.append = bool(append)

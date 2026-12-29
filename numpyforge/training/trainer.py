@@ -7,6 +7,7 @@ import time
 import numpy as np
 
 from ..optimizers.base import clip_grad_norm_, clip_grad_value_
+from ..utils.validation import check_finite_number, check_positive_finite
 from .callbacks import Callback
 from .checkpoint import CheckpointManager, load_training_checkpoint, save_training_checkpoint
 from .early_stopping import EarlyStopping
@@ -32,9 +33,21 @@ class History(list):
         self.stopped_epoch = None
 
     def record(self, epoch: int, logs: dict) -> None:
+        """Append one epoch's logs, keeping every key aligned with ``epoch``.
+
+        Keys absent for this epoch (for example validation metrics on a
+        non-validation epoch when ``validation_freq > 1``) are padded with
+        ``NaN``, and a key that first appears later is back-filled with ``NaN``
+        for the earlier epochs.  ``history.history[key]`` therefore always has
+        the same length as ``history.epoch`` for every key.
+        """
         self.epoch.append(int(epoch))
-        for key, value in logs.items():
-            self.history.setdefault(key, []).append(value)
+        n_prev = len(self.epoch) - 1
+        for key in logs:
+            if key not in self.history:
+                self.history[key] = [float("nan")] * n_prev
+        for key in self.history:
+            self.history[key].append(logs.get(key, float("nan")))
         self.append(logs.get("loss"))
 
     def replace(self, history_dict: dict, last_epoch: int | None = None) -> None:
@@ -108,23 +121,25 @@ class Trainer:
         self.batch_size = self._positive_int(batch_size, "batch_size")
         self.shuffle = bool(shuffle)
         self.validation_data = validation_data
-        validation_split = float(validation_split)
+        validation_split = check_finite_number(validation_split, "validation_split")
         if not 0.0 <= validation_split < 1.0:
             raise ValueError(f"validation_split must be in [0, 1), got {validation_split}")
         if validation_split > 0 and validation_data is not None:
             raise ValueError("Specify either validation_data or validation_split, not both")
         self.validation_split = validation_split
         self.validation_freq = self._positive_int(validation_freq, "validation_freq")
-        self.clip_norm = None if clip_norm is None else float(clip_norm)
-        self.clip_value = None if clip_value is None else float(clip_value)
-        if self.clip_norm is not None and self.clip_norm <= 0:
-            raise ValueError(f"clip_norm must be positive, got {clip_norm}")
-        if self.clip_value is not None and self.clip_value <= 0:
-            raise ValueError(f"clip_value must be positive, got {clip_value}")
+        #: Set by :meth:`train` once validation data has been resolved; lets
+        #: callbacks distinguish "validation has not run yet" from "the
+        #: monitored key does not exist".
+        self.validation_active = False
+        self.clip_norm = None if clip_norm is None else check_positive_finite(clip_norm, "clip_norm")
+        self.clip_value = None if clip_value is None else check_positive_finite(clip_value, "clip_value")
         self.gradient_accumulation_steps = self._positive_int(
             gradient_accumulation_steps, "gradient_accumulation_steps"
         )
         self.rng = np.random.default_rng(seed)
+        if isinstance(verbose, (bool, np.bool_)) or not isinstance(verbose, (int, np.integer)) or verbose < 0:
+            raise ValueError(f"verbose must be a non-negative integer, got {verbose!r}")
         self.verbose = int(verbose)
         if log_every is not None and (isinstance(log_every, bool) or not isinstance(log_every, int) or log_every < 0):
             raise ValueError(f"log_every must be a non-negative integer or None, got {log_every!r}")
@@ -272,6 +287,7 @@ class Trainer:
         epochs = self.epochs if epochs is None else self._positive_int(epochs, "epochs")
         X, y = self._prepare_xy(X, y)
         (X_train, y_train), val = self._resolve_validation(X, y, validation_data)
+        self.validation_active = val is not None
         if isinstance(self.scheduler, ReduceLROnPlateau):
             if val is None:
                 raise ValueError("ReduceLROnPlateau requires validation data (validation_data or validation_split)")

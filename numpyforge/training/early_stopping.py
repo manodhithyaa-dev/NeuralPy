@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from .callbacks import Callback, metric_improved, resolve_monitor_mode
+import numpy as np
+
+from .callbacks import Callback, _validation_pending, metric_improved, resolve_monitor_mode
 
 
 class EarlyStopping(Callback):
@@ -38,14 +40,19 @@ class EarlyStopping(Callback):
     ):
         if isinstance(patience, bool) or not isinstance(patience, int) or patience < 0:
             raise ValueError(f"patience must be a non-negative integer, got {patience!r}")
-        if min_delta < 0:
-            raise ValueError(f"min_delta must be non-negative, got {min_delta}")
+        min_delta = float(min_delta)
+        if not np.isfinite(min_delta) or min_delta < 0:
+            raise ValueError(f"min_delta must be finite and non-negative, got {min_delta}")
         self.monitor = monitor
         self.patience = patience
         self.min_delta = float(min_delta)
         self.mode = resolve_monitor_mode(mode, monitor)
         self.restore_best_weights = bool(restore_best_weights)
-        self.baseline = None if baseline is None else float(baseline)
+        if baseline is not None:
+            baseline = float(baseline)
+            if not np.isfinite(baseline):
+                raise ValueError(f"baseline must be finite, got {baseline}")
+        self.baseline = baseline
         self.verbose = int(verbose)
         self.best = None
         self.best_epoch = None
@@ -87,10 +94,19 @@ class EarlyStopping(Callback):
     def on_epoch_end(self, trainer):
         values = trainer.history.get(self.monitor)
         if not values:
+            if _validation_pending(trainer):
+                # Validation has not run yet (e.g. validation_freq > 1); the
+                # monitored metric will appear on the first validation epoch.
+                return
             raise ValueError(
                 f"EarlyStopping monitor '{self.monitor}' not found in history keys {sorted(trainer.history)}"
             )
         current = float(values[-1])
+        if not np.isfinite(current):
+            # The monitored metric was not computed this epoch (e.g. a
+            # validation metric when ``validation_freq > 1``); do not advance
+            # the patience counter on a padded value.
+            return
         if self._is_improved(current):
             self.best = current
             self.best_epoch = trainer.epoch
