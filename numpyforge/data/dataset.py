@@ -60,7 +60,17 @@ class ArrayDataset(Dataset):
         from .preprocessing import train_test_split
 
         if self.y is None:
-            splits = train_test_split(self.X, test_size=test_size, val_size=val_size, shuffle=shuffle, seed=seed)
+            if stratify is True:
+                raise ValueError("stratify=True requires labels (this ArrayDataset has no y)")
+            strat = None if stratify is None or stratify is False else stratify
+            splits = train_test_split(
+                self.X,
+                test_size=test_size,
+                val_size=val_size,
+                shuffle=shuffle,
+                stratify=strat,
+                seed=seed,
+            )
             return [ArrayDataset(s) for s in splits]
         strat = self.y if stratify is True else stratify
         parts = train_test_split(
@@ -80,6 +90,16 @@ class Subset(Dataset):
         idx = np.asarray(indices)
         if idx.ndim != 1:
             raise ValueError("indices must be 1-D")
+        if idx.dtype == bool:
+            # A boolean mask selects the ``True`` positions.
+            idx = np.flatnonzero(idx)
+        elif not np.issubdtype(idx.dtype, np.integer):
+            if idx.size == 0:
+                idx = idx.astype(np.int64)
+            else:
+                raise TypeError(
+                    f"indices must be an integer array, got dtype {idx.dtype}"
+                )
         if idx.size and (idx.min() < 0 or idx.max() >= len(dataset)):
             raise IndexError("Subset indices out of range")
         self.dataset = dataset

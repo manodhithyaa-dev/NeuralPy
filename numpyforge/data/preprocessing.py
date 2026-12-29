@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..utils.validation import check_positive_int
 from .dataset import ArrayDataset
 
 
@@ -59,12 +60,36 @@ class StandardScaler:
         return X * self.scale_ + self.mean_
 
     def state_dict(self):
+        if self.mean_ is None or self.scale_ is None:
+            raise RuntimeError("StandardScaler must be fitted before state_dict()")
         return {"mean": self.mean_.copy(), "scale": self.scale_.copy()}
 
     def load_state_dict(self, state):
-        self.mean_ = np.asarray(state["mean"], dtype=np.float64).copy()
-        self.scale_ = np.asarray(state["scale"], dtype=np.float64).copy()
-        self.n_features_in_ = int(self.mean_.size)
+        if not isinstance(state, dict):
+            raise TypeError(f"state must be a dict, got {type(state).__name__}")
+        if "mean" not in state or "scale" not in state:
+            raise ValueError("StandardScaler state must contain 'mean' and 'scale'")
+        try:
+            mean = np.asarray(state["mean"], dtype=np.float64)
+            scale = np.asarray(state["scale"], dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise TypeError("StandardScaler state values must be numeric arrays") from exc
+        if mean.ndim != 1 or scale.ndim != 1:
+            raise ValueError("StandardScaler state 'mean' and 'scale' must be 1-D arrays")
+        if mean.size == 0:
+            raise ValueError("StandardScaler state arrays cannot be empty")
+        if mean.shape != scale.shape:
+            raise ValueError(
+                f"StandardScaler state shape mismatch: mean has shape {mean.shape}, scale has shape {scale.shape}"
+            )
+        if not np.all(np.isfinite(mean)) or not np.all(np.isfinite(scale)):
+            raise ValueError("StandardScaler state values must be finite")
+        if np.any(scale == 0.0):
+            raise ValueError("StandardScaler state 'scale' cannot contain zeros")
+        # Assign only after full validation.
+        self.mean_ = mean.copy()
+        self.scale_ = scale.copy()
+        self.n_features_in_ = int(mean.size)
         return self
 
 
@@ -72,7 +97,26 @@ class MinMaxScaler:
     """Scale each feature to ``feature_range`` (default ``[0, 1]``)."""
 
     def __init__(self, feature_range=(0.0, 1.0)):
-        lo, hi = float(feature_range[0]), float(feature_range[1])
+        if isinstance(feature_range, (str, bytes, bool, np.bool_)):
+            raise TypeError("feature_range must be a pair of real numbers")
+        try:
+            if len(feature_range) != 2:
+                raise ValueError(f"feature_range must contain exactly two values, got {feature_range!r}")
+            raw_lo, raw_hi = feature_range[0], feature_range[1]
+        except (TypeError, KeyError) as exc:
+            raise TypeError("feature_range must be a pair of real numbers") from exc
+        bounds = []
+        for raw in (raw_lo, raw_hi):
+            if isinstance(raw, (bool, np.bool_, str, bytes)):
+                raise TypeError("feature_range values must be real numbers")
+            try:
+                value = float(raw)
+            except (TypeError, ValueError) as exc:
+                raise TypeError("feature_range values must be real numbers") from exc
+            if not np.isfinite(value):
+                raise ValueError(f"feature_range values must be finite, got {feature_range!r}")
+            bounds.append(value)
+        lo, hi = bounds
         if lo >= hi:
             raise ValueError(f"feature_range must satisfy low < high, got {feature_range}")
         self.feature_range = (lo, hi)
@@ -144,16 +188,22 @@ class LabelEncoder:
         if self._mapping is None:
             raise RuntimeError("LabelEncoder must be fitted before inverse_transform()")
         codes = np.asarray(codes).reshape(-1)
+        if codes.size and not np.issubdtype(codes.dtype, np.integer):
+            raise TypeError("Label codes must be integers")
         if codes.size and (codes.min() < 0 or codes.max() >= len(self.classes_)):
             raise ValueError("Label codes out of range")
-        return self.classes_[codes]
+        return self.classes_[codes.astype(np.int64, copy=False)]
 
 
 class OneHotEncoder:
     """One-hot encode integer class labels."""
 
     def __init__(self, num_classes: int | None = None):
-        if num_classes is not None and (not isinstance(num_classes, (int, np.integer)) or num_classes <= 0):
+        if num_classes is not None and (
+            isinstance(num_classes, (bool, np.bool_))
+            or not isinstance(num_classes, (int, np.integer))
+            or num_classes <= 0
+        ):
             raise ValueError("num_classes must be a positive integer or None")
         self.num_classes = None if num_classes is None else int(num_classes)
         self.n_classes_ = None
@@ -180,6 +230,8 @@ class OneHotEncoder:
         if self.n_classes_ is None:
             raise RuntimeError("OneHotEncoder must be fitted before transform()")
         y_arr = np.asarray(y).reshape(-1)
+        if not np.issubdtype(y_arr.dtype, np.integer):
+            raise TypeError("OneHotEncoder expects integer labels (use LabelEncoder first)")
         if y_arr.size and (y_arr.min() < 0 or y_arr.max() >= self.n_classes_):
             raise ValueError(f"labels out of range for {self.n_classes_} classes")
         out = np.zeros((y_arr.shape[0], self.n_classes_), dtype=np.float64)
@@ -190,6 +242,8 @@ class OneHotEncoder:
         return self.fit(y).transform(y)
 
     def inverse_transform(self, onehot):
+        if self.n_classes_ is None:
+            raise RuntimeError("OneHotEncoder must be fitted before inverse_transform()")
         arr = np.asarray(onehot)
         if arr.ndim != 2 or arr.shape[1] != self.n_classes_:
             raise ValueError(f"Expected shape (n, {self.n_classes_}), got {arr.shape}")
@@ -236,7 +290,7 @@ def compute_class_weights(y, num_classes: int | None = None, normalize: bool = T
         raise TypeError("compute_class_weights expects integer labels")
     if y.min() < 0:
         raise ValueError("labels must be non-negative")
-    n_classes = int(y.max()) + 1 if num_classes is None else int(num_classes)
+    n_classes = int(y.max()) + 1 if num_classes is None else check_positive_int(num_classes, "num_classes")
     if y.max() >= n_classes:
         raise ValueError(f"labels exceed num_classes={n_classes}")
     counts = np.bincount(y, minlength=n_classes).astype(np.float64)
@@ -313,6 +367,9 @@ def train_test_split(
     if not arrays:
         raise ValueError("train_test_split requires at least one array")
     arrs = [np.asarray(a) for a in arrays]
+    for i, a in enumerate(arrs):
+        if a.ndim == 0:
+            raise ValueError(f"all arrays must have at least one dimension; array {i} is 0-D")
     n = arrs[0].shape[0]
     if n == 0:
         raise ValueError("cannot split empty arrays")
@@ -331,15 +388,18 @@ def train_test_split(
             raise ValueError("stratify must have the same length as the arrays")
         classes, counts = np.unique(y, return_counts=True)
         q_test = _allocate_quota(counts, n_test)
-        q_val = _allocate_quota(counts, n_val)
+        # Validation quotas must be drawn from the samples left after the
+        # test split; allocating both independently from ``counts`` can
+        # over-assign the same small class and lose validation samples.
+        q_val = _allocate_quota(counts - q_test, n_val)
         tr_idx, va_idx, te_idx = [], [], []
-        for c, ct in zip(classes, q_test):
+        for c, ct, cv in zip(classes, q_test, q_val):
             idx = np.flatnonzero(y == c)
             if shuffle:
                 idx = rng.permutation(idx)
             te_idx.append(idx[:ct])
-            va_idx.append(idx[ct : ct + q_val[list(classes).index(c)]])
-            tr_idx.append(idx[ct + q_val[list(classes).index(c)] :])
+            va_idx.append(idx[ct : ct + cv])
+            tr_idx.append(idx[ct + cv :])
         train_idx = np.concatenate(tr_idx) if tr_idx else np.array([], dtype=np.int64)
         val_idx = np.concatenate(va_idx) if va_idx else np.array([], dtype=np.int64)
         test_idx = np.concatenate(te_idx) if te_idx else np.array([], dtype=np.int64)
