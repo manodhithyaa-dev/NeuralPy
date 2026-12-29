@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..utils.validation import check_positive_finite
 from .base import Loss, align_regression_targets
 
 
@@ -45,9 +46,7 @@ class Huber(Loss):
     name = "huber"
 
     def __init__(self, delta: float = 1.0):
-        delta = float(delta)
-        if not np.isfinite(delta) or delta <= 0:
-            raise ValueError(f"delta must be a positive finite number, got {delta}")
+        delta = check_positive_finite(delta, "delta")
         self.delta = delta
 
     def __call__(self, pred, y):

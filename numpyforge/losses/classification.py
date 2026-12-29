@@ -109,14 +109,17 @@ class CrossEntropy(Loss):
                 f"class_weights has length {self.class_weights.size}, expected num_classes={num_classes}"
             )
         targets, valid = self._targets(y, num_classes, batch)
+        integer_labels = valid is not None
         log_p = log_softmax(z, axis=1)
         probs = np.exp(log_p)
         per_sample = -np.sum(targets * log_p, axis=1)
         if valid is None:
             valid = np.ones(batch, dtype=bool)
         if self.class_weights is not None:
-            if isinstance(y, np.ndarray) or np.asarray(y).ndim == 1:
-                labels = np.asarray(y).astype(np.int64)
+            if integer_labels:
+                # Consult the valid mask before indexing so an ignored label
+                # outside [0, num_classes) (e.g. -100) is safe.
+                labels = np.where(valid, np.asarray(y).astype(np.int64), 0)
                 weights = self.class_weights[labels]
             else:
                 weights = targets @ self.class_weights

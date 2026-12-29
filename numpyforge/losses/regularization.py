@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.parameter import Parameter
+from ..utils.validation import check_nonnegative_finite
 
 
 def _iter_parameters(target):
@@ -27,9 +28,7 @@ class L1Regularizer:
     """L1 penalty ``strength * sum(|w|)`` applied to parameters with ``decay=True``."""
 
     def __init__(self, strength: float = 0.01, decay_only: bool = True):
-        strength = float(strength)
-        if strength < 0:
-            raise ValueError(f"strength must be non-negative, got {strength}")
+        strength = check_nonnegative_finite(strength, "strength")
         self.strength = strength
         self.decay_only = bool(decay_only)
 
@@ -57,9 +56,7 @@ class L2Regularizer:
     """L2 penalty ``0.5 * strength * sum(w ** 2)`` (weight decay regularizer)."""
 
     def __init__(self, strength: float = 0.01, decay_only: bool = True):
-        strength = float(strength)
-        if strength < 0:
-            raise ValueError(f"strength must be non-negative, got {strength}")
+        strength = check_nonnegative_finite(strength, "strength")
         self.strength = strength
         self.decay_only = bool(decay_only)
 
@@ -88,11 +85,13 @@ WeightDecay = L2Regularizer
 
 def l1_penalty(parameters, strength: float = 1.0) -> float:
     """Pure L1 penalty value (no gradient side effects)."""
+    strength = check_nonnegative_finite(strength, "strength")
     return float(strength * sum(np.sum(np.abs(p.data)) for p in _iter_parameters(parameters)))
 
 
 def l2_penalty(parameters, strength: float = 1.0) -> float:
     """Pure L2 penalty value ``0.5 * strength * sum(w ** 2)``."""
+    strength = check_nonnegative_finite(strength, "strength")
     return float(0.5 * strength * sum(np.sum(p.data * p.data) for p in _iter_parameters(parameters)))
 
 
