@@ -35,12 +35,17 @@ class Backend:
 
     def __init__(self, num_workers: int | None = None):
         self.num_workers = default_num_workers(num_workers)
+        self._closed = False
 
     def execute(self, fn, items):
         raise NotImplementedError
 
     def close(self) -> None:
         pass
+
+    def _require_open(self):
+        if getattr(self, "_closed", False):
+            raise RuntimeError(f"{type(self).__name__} is closed")
 
     def __enter__(self):
         return self
@@ -59,7 +64,11 @@ class SequentialBackend(Backend):
     name = "sequential"
 
     def execute(self, fn, items):
+        self._require_open()
         return [fn(item) for item in items]
+
+    def close(self) -> None:
+        self._closed = True
 
 
 class ThreadBackend(Backend):
@@ -72,13 +81,16 @@ class ThreadBackend(Backend):
         self._pool = ThreadPoolExecutor(max_workers=self.num_workers, thread_name_prefix="numpyforge")
 
     def execute(self, fn, items):
+        self._require_open()
         items = list(items)
         if not items:
             return []
         return list(self._pool.map(fn, items))
 
     def close(self) -> None:
-        self._pool.shutdown(wait=True)
+        if not getattr(self, "_closed", False):
+            self._pool.shutdown(wait=True)
+            self._closed = True
 
     def __repr__(self):
         return f"ThreadBackend(num_workers={self.num_workers})"
@@ -110,13 +122,16 @@ class MultiprocessingBackend(Backend):
         )
 
     def execute(self, fn, items):
+        self._require_open()
         items = list(items)
         if not items:
             return []
         return list(self._pool.map(fn, items))
 
     def close(self) -> None:
-        self._pool.shutdown(wait=True)
+        if not getattr(self, "_closed", False):
+            self._pool.shutdown(wait=True)
+            self._closed = True
 
     def __repr__(self):
         return f"MultiprocessingBackend(num_workers={self.num_workers})"

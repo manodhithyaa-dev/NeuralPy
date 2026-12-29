@@ -22,7 +22,7 @@ import pickle
 
 import numpy as np
 
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_finite_number, check_positive_int
 from .backend import SequentialBackend, ThreadBackend, MultiprocessingBackend
 from .worker import init_worker_model, worker_shard_gradients
 
@@ -224,9 +224,12 @@ class DataParallelRunner:
         accumulation across micro-batches).  Returns sample-weighted data and
         auxiliary losses for the supplied batch (not multiplied by ``scale``).
         """
+        if self._closed:
+            raise RuntimeError("DataParallelRunner is closed")
         self.model._require_compiled()
+        scale = check_finite_number(scale, "scale")
         X, Y = self._prepare_batch(x, y)
-        return self._accumulate(X, Y, float(scale))
+        return self._accumulate(X, Y, scale)
 
     def compute_gradients(self, x, y=None) -> dict:
         """Zero master gradients, compute data-parallel gradients, add regularisation.
@@ -235,6 +238,8 @@ class DataParallelRunner:
         ``loss = data_loss + aux_loss + reg_loss``.
         """
         self.model._require_compiled()
+        if self._closed:
+            raise RuntimeError("DataParallelRunner is closed")
         self.model.zero_grad()
         stats = self.accumulate_gradients(x, y, scale=1.0)
         reg = float(self.model.regularization_loss(add_grads=True))
@@ -249,6 +254,8 @@ class DataParallelRunner:
         """Compute parallel gradients, optionally clip, apply one optimizer step."""
         from ..optimizers.base import clip_grad_norm_, clip_grad_value_
 
+        if self._closed:
+            raise RuntimeError("DataParallelRunner is closed")
         stats = self.compute_gradients(x, y)
         if clip_norm is not None:
             clip_grad_norm_(self.model.parameters(), clip_norm)

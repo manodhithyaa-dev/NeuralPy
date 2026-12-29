@@ -78,6 +78,8 @@ class InferenceParallel:
 
     def predict(self, x, batch_size: int | None = None) -> np.ndarray:
         """Predict for ``x``; equivalent to ``model.predict(x, batch_size)``."""
+        if self._closed:
+            raise RuntimeError("InferenceParallel is closed")
         arr = np.asarray(x)
         if arr.ndim == 0:
             raise ValueError("InferenceParallel input must have at least one dimension")
