@@ -6,7 +6,7 @@ import numpy as np
 
 from ..core.layer import Layer
 from ..core.parameter import Parameter
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_finite_number, check_positive_finite, check_positive_int
 
 
 class BatchNorm(Layer):
@@ -41,12 +41,10 @@ class BatchNorm(Layer):
     ):
         super().__init__()
         self.num_features = check_positive_int(num_features, "num_features")
-        momentum = float(momentum)
+        momentum = check_finite_number(momentum, "momentum")
         if not 0.0 <= momentum <= 1.0:
             raise ValueError(f"momentum must be in [0, 1], got {momentum}")
-        eps = float(eps)
-        if eps <= 0:
-            raise ValueError(f"eps must be positive, got {eps}")
+        eps = check_positive_finite(eps, "eps")
         self.momentum = momentum
         self.eps = eps
         self.affine = bool(affine)
@@ -75,6 +73,8 @@ class BatchNorm(Layer):
             raise ValueError(
                 f"BatchNorm expected {self.num_features} features on the last axis, got input shape {arr.shape}"
             )
+        if arr.size == 0:
+            raise ValueError(f"BatchNorm received an empty input of shape {arr.shape}")
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
         training = self._resolve_training(training)

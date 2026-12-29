@@ -17,6 +17,9 @@ def _pair(value, name: str) -> tuple[int, int]:
         v = int(value)
         return v, v
     if isinstance(value, (tuple, list)) and len(value) == 2:
+        for entry in value:
+            if isinstance(entry, (bool, np.bool_)) or not isinstance(entry, (int, np.integer)):
+                raise TypeError(f"{name} entries must be integers, got {value!r}")
         return int(value[0]), int(value[1])
     raise TypeError(f"{name} must be an int or a pair of ints, got {value!r}")
 

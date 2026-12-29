@@ -6,6 +6,7 @@ import numpy as np
 
 from ..core.layer import Layer
 from ..core.operations import sigmoid, softmax
+from ..utils.validation import check_finite_number, check_int
 
 
 def _as_float(x, name="activation input"):
@@ -33,10 +34,7 @@ class ReLU(Layer):
 class LeakyReLU(Layer):
     def __init__(self, alpha: float = 0.01):
         super().__init__()
-        alpha = float(alpha)
-        if not np.isfinite(alpha):
-            raise ValueError(f"alpha must be finite, got {alpha}")
-        self.alpha = alpha
+        self.alpha = check_finite_number(alpha, "alpha")
 
     def forward(self, x, training=None):
         arr = _as_float(x)
@@ -85,9 +83,7 @@ class Softmax(Layer):
 
     def __init__(self, axis: int = -1):
         super().__init__()
-        if not isinstance(axis, (int, np.integer)):
-            raise TypeError("axis must be an integer")
-        self.axis = int(axis)
+        self.axis = check_int(axis, "axis")
 
     def forward(self, x, training=None):
         arr = _as_float(x)

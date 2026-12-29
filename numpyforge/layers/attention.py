@@ -105,9 +105,19 @@ class MultiHeadAttention(Layer):
         scale = 1.0 / np.sqrt(self.head_dim)
         scores = (q @ k.transpose(0, 1, 3, 2)) * scale
         keep = self._build_keep_mask(batch, seq, mask)
-        if not np.all(keep):
-            scores = np.where(keep, scores, -1e30)
-        attn = softmax(scores, axis=-1)
+        if np.all(keep):
+            attn = softmax(scores, axis=-1)
+        else:
+            # Masked entries are excluded with -inf.  For query rows where
+            # every key is masked the softmax is defined as all zeros instead
+            # of uniform weights (which -1e30 would produce).
+            scores = np.where(keep, scores, -np.inf)
+            row_has_keep = np.any(keep, axis=-1, keepdims=True)
+            row_max = np.max(np.where(keep, scores, -np.inf), axis=-1, keepdims=True)
+            row_max = np.where(row_has_keep, row_max, 0.0)
+            exp = np.exp(scores - row_max)
+            denom = np.sum(exp, axis=-1, keepdims=True)
+            attn = np.divide(exp, denom, out=np.zeros_like(exp), where=denom > 0.0)
         attn_dropped = self.attn_dropout(attn, training=training) if self.attn_dropout is not None else attn
         context = attn_dropped @ v
         merged = self._merge_heads(context, batch, seq)
@@ -170,7 +180,9 @@ class TransformerBlock(Layer):
     ):
         super().__init__()
         self.embed_dim = check_positive_int(embed_dim, "embed_dim")
-        self.mlp_dim = check_positive_int(mlp_dim or 4 * self.embed_dim, "mlp_dim")
+        self.mlp_dim = check_positive_int(
+            4 * self.embed_dim if mlp_dim is None else mlp_dim, "mlp_dim"
+        )
         self.dropout = check_probability(dropout, "dropout", allow_one=False)
         act_spec = activation
         if act_spec is None or (

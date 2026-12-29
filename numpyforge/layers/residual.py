@@ -6,7 +6,7 @@ import numpy as np
 
 from ..core.layer import Layer, Module
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_int, check_probability
 from .activations import get_activation
 from .batchnorm import BatchNorm
 from .dense import Dense
@@ -104,10 +104,20 @@ class ResidualMLPBlock(Layer):
     ):
         super().__init__()
         self.dim = check_positive_int(dim, "dim")
-        self.hidden_dim = check_positive_int(hidden_dim or 2 * self.dim, "hidden_dim")
+        default_hidden = 2 * self.dim
+        self.hidden_dim = check_positive_int(
+            default_hidden if hidden_dim is None else hidden_dim, "hidden_dim"
+        )
         self.activation = activation
-        self.dropout = float(dropout)
-        self.norm_type = norm.strip().lower() if isinstance(norm, str) else type(norm).__name__
+        self.dropout = check_probability(dropout, "dropout", allow_one=False)
+        # JSON-friendly spec for get_config(): ``None`` stays ``None`` so that
+        # ``from_config`` rebuilds an un-normalised block, while string specs
+        # and Module instances map to a resolvable name.
+        self.norm_type = (
+            None
+            if norm is None
+            else (norm.strip().lower() if isinstance(norm, str) else type(norm).__name__)
+        )
         self.init = init
         rng = get_rng(seed) if seed is not None else rng
         self.norm = resolve_norm(norm, self.dim)

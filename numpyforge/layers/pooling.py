@@ -17,6 +17,9 @@ def _pair(value, name: str, allow_zero: bool = False) -> tuple[int, int]:
             check_positive_int(v, name)
         return v, v
     if isinstance(value, (tuple, list)) and len(value) == 2:
+        for entry in value:
+            if isinstance(entry, (bool, np.bool_)) or not isinstance(entry, (int, np.integer)):
+                raise TypeError(f"{name} entries must be integers, got {value!r}")
         a, b = int(value[0]), int(value[1])
         if (allow_zero and (a < 0 or b < 0)) or (not allow_zero and (a <= 0 or b <= 0)):
             raise ValueError(f"{name} has invalid value {value!r}")
@@ -147,20 +150,25 @@ class AvgPool2D(_Pool2D):
                     count += ones[:, i : i + oh * sh : sh, j : j + ow * sw : sw, :]
         if count is None:
             count = kh * kw
-        out = total / count
-        self._cache = (arr.shape, count, out.dtype)
-        return out.astype(out.dtype, copy=False)
+        out_shape = (n, oh, ow, c)
+        out = (total / count).astype(arr.dtype, copy=False)
+        self._cache = (arr.shape, out_shape, count, arr.dtype)
+        return out
 
     def backward(self, grad):
         if self._cache is None:
             raise RuntimeError("AvgPool2D.backward called before forward")
-        shape, count, dtype = self._cache
+        shape, out_shape, count, dtype = self._cache
         n, h, w, c = shape
         kh, kw = self.pool_size
         sh, sw = self.stride
         ph, pw = self.padding
         grad = np.asarray(grad)
-        oh, ow = grad.shape[1], grad.shape[2]
+        if grad.shape != out_shape:
+            raise ValueError(
+                f"AvgPool2D gradient shape mismatch: expected {out_shape}, got {grad.shape}"
+            )
+        oh, ow = out_shape[1], out_shape[2]
         scaled = grad / count
         dxp = np.zeros((n, h + 2 * ph, w + 2 * pw, c), dtype=np.result_type(grad, np.float64))
         for i in range(kh):
@@ -182,18 +190,34 @@ class AvgPool2D(_Pool2D):
 class GlobalAveragePooling2D(Layer):
     """Average over spatial axes: ``(N, H, W, C) -> (N, C)``."""
 
+    def __init__(self):
+        super().__init__()
+        self._shape = None
+
     def forward(self, x, training=None):
         arr = np.asarray(x)
         if arr.ndim != 4:
             raise ValueError(f"GlobalAveragePooling2D expects a 4-D NHWC input, got shape {arr.shape}")
+        if arr.shape[1] == 0 or arr.shape[2] == 0:
+            raise ValueError(
+                f"GlobalAveragePooling2D requires positive spatial dimensions, got shape {arr.shape}"
+            )
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
         self._shape = arr.shape
         return arr.mean(axis=(1, 2))
 
     def backward(self, grad):
+        if self._shape is None:
+            raise RuntimeError("GlobalAveragePooling2D.backward called before forward")
         shape = self._shape
-        _, h, w, _ = shape
+        _, h, w, c = shape
+        grad = np.asarray(grad)
+        expected = (shape[0], c)
+        if grad.shape != expected:
+            raise ValueError(
+                f"GlobalAveragePooling2D gradient shape mismatch: expected {expected}, got {grad.shape}"
+            )
         return np.broadcast_to(grad[:, None, None, :] / (h * w), shape).astype(grad.dtype, copy=True)
 
     def get_config(self):

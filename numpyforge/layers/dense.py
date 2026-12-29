@@ -8,7 +8,7 @@ from ..core.initialization import initialize_weights
 from ..core.layer import Layer
 from ..core.parameter import Parameter
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_finite_number, check_positive_int
 
 
 class Dense(Layer):
@@ -49,9 +49,9 @@ class Dense(Layer):
         self.n_out = check_positive_int(n_out, "n_out")
         self.init = init
         self.use_bias = bool(bias)
-        self.gain = float(gain)
-        self.init_scale = init_scale
-        self.init_value = init_value
+        self.gain = check_finite_number(gain, "gain")
+        self.init_scale = None if init_scale is None else check_finite_number(init_scale, "init_scale")
+        self.init_value = None if init_value is None else check_finite_number(init_value, "init_value")
         rng = get_rng(seed) if seed is not None else rng
         weights = initialize_weights(
             (self.n_in, self.n_out),

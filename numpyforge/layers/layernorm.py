@@ -6,7 +6,7 @@ import numpy as np
 
 from ..core.layer import Layer
 from ..core.parameter import Parameter
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_finite, check_positive_int
 
 
 class LayerNorm(Layer):
@@ -18,6 +18,8 @@ class LayerNorm(Layer):
 
     def __init__(self, normalized_shape, eps: float = 1e-5, elementwise_affine: bool = True):
         super().__init__()
+        if isinstance(normalized_shape, (bool, np.bool_)):
+            raise TypeError("normalized_shape must be an int or a tuple of ints")
         if isinstance(normalized_shape, (int, np.integer)):
             normalized_shape = (int(normalized_shape),)
         elif isinstance(normalized_shape, (tuple, list)):
@@ -28,9 +30,7 @@ class LayerNorm(Layer):
             raise ValueError("normalized_shape cannot be empty")
         for s in normalized_shape:
             check_positive_int(s, "normalized_shape entry")
-        eps = float(eps)
-        if eps <= 0:
-            raise ValueError(f"eps must be positive, got {eps}")
+        eps = check_positive_finite(eps, "eps")
         self.normalized_shape = tuple(int(s) for s in normalized_shape)
         self.eps = eps
         self.elementwise_affine = bool(elementwise_affine)
@@ -49,6 +49,8 @@ class LayerNorm(Layer):
             raise ValueError(
                 f"LayerNorm expected trailing shape {self.normalized_shape}, got input shape {arr.shape}"
             )
+        if arr.size == 0:
+            raise ValueError(f"LayerNorm received an empty input of shape {arr.shape}")
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
         axes = tuple(range(arr.ndim - k, arr.ndim))
