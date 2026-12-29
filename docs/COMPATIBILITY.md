@@ -107,7 +107,8 @@ matrix and examples, with Python 3.9 pinned to `ubuntu-22.04` and Python
 | `twine check` on wheel and sdist | Passed |
 | Clean-venv wheel install and smoke test | Passed |
 | Clean-venv sdist install and smoke test | Passed |
-| TestPyPI / PyPI publication | Not performed; pending manual configuration and approval |
+| TestPyPI publication (`neuralpy-framework` 1.0.0) | Verified on 2026-12-29; clean pip install and functional checks passed |
+| Production PyPI publication | Not performed; waiting at the protected `pypi` approval gate |
 
 ## See also
 

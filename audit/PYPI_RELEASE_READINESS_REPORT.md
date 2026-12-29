@@ -5,9 +5,11 @@
 **Distribution name:** `neuralpy-framework`
 **Import package:** `neuralpy`
 **Repository:** <https://github.com/manodhithyaa-dev/NeuralPy>
-**Status:** Ready for manual first-publisher setup and review. **Nothing has
-been published, tagged, or released**, and no GitHub environments or
-repository settings have been created or changed.
+**Status:** First TestPyPI release **published and verified** on 2026-12-29.
+The production `publish-pypi` job is waiting at the protected `pypi`
+environment approval gate and has **not** been approved. Production PyPI is
+untouched (project still returns HTTP 404). See section 1.1 for actual
+execution results.
 
 ## 1. Executive Summary
 
@@ -41,11 +43,77 @@ Summary of results:
   environment) with PEP 740 attestations.
 - Both workflows pass `actionlint` 1.7.12 and Python YAML parsing.
 
-**Not performed (by design):** no TestPyPI or PyPI upload, no tag creation, no
-GitHub release, no environment creation, no repository-settings changes, no
-push, and no credential/secret access. The OIDC publishing action has not
-been executed end-to-end because the required manual pending-publisher and
-environment configuration lives outside the repository.
+**Executed on 2026-12-29:** both prepared commits were pushed to `main`, CI
+passed, the annotated `v1.0.0` tag was pushed, the Release workflow built and
+published to TestPyPI successfully, and a clean external pip installation
+passed all functional checks. The production job is waiting for manual
+approval and no production upload occurred.
+
+**Not performed (by design):** no production PyPI upload, no approval of the
+`pypi` environment, no GitHub release, and no repository-settings changes.
+
+### 1.1 Actual Release Execution Results (2026-12-29)
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| Push prepared commits | Success | `b73521e..4d98a34` pushed to `origin/main`; local and `origin/main` both `4d98a34` |
+| GitHub CI | Success | Run [`52495241847`](https://github.com/manodhithyaa-dev/NeuralPy/actions/runs/52495241847): Python 3.9–3.14 + package job all passed |
+| GitHub environment check | Passed | `testpypi` exists; `pypi` has `required_reviewers` for `manodhithyaa-dev` (verified via GitHub API) |
+| TestPyPI publisher check | Verified by successful OIDC upload | Pending publisher is not publicly listable; `testpypi.org/pypi/neuralpy-framework/json` was 404 before tagging and 200 after workflow publish |
+| Tag creation and push | Success | Annotated `v1.0.0` tag object `b8c9be1c450856fe99c8d78a91f9e22af42ea17d`, peeled commit `4d98a349e5c853d55e840346827784bb4e5c52c8` |
+| Release workflow | Build + TestPyPI success; production waiting | Run [`52495976524`](https://github.com/manodhithyaa-dev/NeuralPy/actions/runs/52495976524): build success, TestPyPI success, `Publish to PyPI (requires manual approval)` status `waiting` |
+| TestPyPI project | Published | <https://test.pypi.org/project/neuralpy-framework/> returns HTTP 200; JSON API shows `neuralpy-framework` 1.0.0 with wheel and sdist |
+| Production PyPI | Untouched | `https://pypi.org/pypi/neuralpy-framework/json` returns HTTP 404; production job not approved |
+
+Uploaded TestPyPI artifacts (from `https://test.pypi.org/pypi/neuralpy-framework/json`):
+
+| File | Size | SHA-256 |
+| --- | ---: | --- |
+| `neuralpy_framework-1.0.0-py3-none-any.whl` | 201,284 bytes | `eb53091502df6f585cd067de8a44a52f03af7a4b785864f4f3ad98dd4c7c0591` |
+| `neuralpy_framework-1.0.0.tar.gz` | 205,824 bytes | `29b9a9c15fb268ae92ae734e7915354202240228437660269106a60b2917873f` |
+
+Clean external installation (fresh venv `/tmp/neuralpy-test-release`, outside
+the repository):
+
+```bash
+python3 -m venv /tmp/neuralpy-test-release
+source /tmp/neuralpy-test-release/bin/activate
+python3 -m pip install --upgrade pip
+python3 -m pip install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  neuralpy-framework==1.0.0
+```
+
+Install result: `neuralpy-framework-1.0.0` and `numpy-2.6.0` installed from
+the configured indices; `pip check` reported no broken requirements;
+`neuralpy.__version__ == "1.0.0"`; imported path
+`/tmp/neuralpy-test-release/lib/python3.14/site-packages/neuralpy/__init__.py`
+(not the local repository).
+
+Functional verification in that environment passed all checks:
+
+- Imported all major public modules: `neuralpy`, `layers`, `optimizers`,
+  `losses`, `architectures`, `core`, `training`, `data`, `moe`, `parallel`,
+  `profiling`, `utils` (all resolved from `site-packages`).
+- Verified all **249** public exports and distribution metadata
+  (`neuralpy-framework` 1.0.0, `Requires-Python >=3.9`, runtime `numpy>=1.24`,
+  `py.typed` present, no `numpyforge` package).
+- Created and trained a small MLP (3 epochs/4 epochs used across checks;
+  final reported loss `0.4050322005373308`), ran inference, evaluation, and
+  save/load with identical predictions.
+- Verified native checkpoint round-trip and legacy NumPyForge metadata
+  compatibility for both model archives (`"numpyforge"`) and training
+  checkpoints (`"numpyforge.checkpoint"`), plus loading the original
+  `legacy/iris_model.npz` fixture via `load_model_weights` (finite `(5, 3)`
+  logits).
+- Environment: Python 3.14.4, NumPy 2.6.0. Verification script:
+  `/tmp/opencode/neuralpy_testpypi_verify.py`.
+
+Production status: the Release workflow run `52495976524` has
+`publish-pypi` job status `waiting`; it has **not** been approved, and no
+production upload or release was performed. Leave it waiting for explicit
+user approval.
 
 ## 2. Release Identity and Name Availability
 
@@ -60,7 +128,9 @@ PyPI JSON API checks were performed on 2026-12-29 using the official APIs:
 
 User decision: distribution name **`neuralpy-framework`** for PyPI and
 TestPyPI; import/package namespace remains **`neuralpy`**. No name was
-registered, uploaded, or reserved automatically.
+registered, uploaded, or reserved automatically. After the 2026-12-29 release
+run, `neuralpy-framework` version 1.0.0 exists on TestPyPI (production PyPI
+remains HTTP 404).
 
 Metadata now declares:
 
@@ -328,10 +398,12 @@ Trusted Publishing / security properties:
   and YAML parsing; tag-validation logic was executed locally for valid and
   invalid tag forms.
 
-**Not verified end-to-end:** actual OIDC token exchange, TestPyPI upload,
-production PyPI upload, and attestation appearance on the index, because the
-manual external configuration below has not been performed and no publish
-was run.
+**Verified end-to-end on 2026-12-29:** the `v1.0.0` tag run completed the
+build job and the TestPyPI OIDC Trusted Publishing upload successfully
+(wheel and sdist are retrievable from TestPyPI). The production publishing
+job is waiting at the protected `pypi` environment approval gate and has not
+been run; production PyPI upload and production-index attestation appearance
+therefore remain unverified.
 
 ## 9. Workflow Validation and Security Review
 
@@ -350,12 +422,16 @@ was run.
   equality of tag, `pyproject.toml`, and package versions.
 - Artifact integrity: publishing jobs download the artifact built once by the
   build job and do not rebuild.
-- Repository state: no tags, no GitHub release, no workflow dispatch, no push.
+- Repository state: the prepared commits and annotated tag `v1.0.0` were
+  pushed to `origin`; no GitHub release was created; no production approval or
+  production upload occurred.
 
 ## 10. Manual Configuration Required (GitHub and PyPI/TestPyPI)
 
-These steps are intentionally outside the repository and have **not** been
-performed:
+These steps are intentionally outside the repository. They were completed by
+the repository owner before the 2026-12-29 TestPyPI release (the `pypi`
+required-reviewer rule was verified through the GitHub API; TestPyPI Trusted
+Publishing was verified by the successful OIDC upload):
 
 1. **Create GitHub environments** (Settings → Environments):
    - `testpypi`: no secrets required; optionally restrict deployment branches
@@ -386,10 +462,12 @@ performed:
 
 ## 11. Exact First Release Commands (TestPyPI then Production)
 
-**Do not run these until the manual configuration in section 10 is complete
-and the release commit has been reviewed.**
+**Execution status:** section 11.1 was executed on 2026-12-29 and the
+annotated `v1.0.0` tag already exists on `origin`. Do not recreate the tag.
+Section 11.2 (production approval) has **not** been executed; the production
+job is waiting for explicit approval.
 
-### 11.1 First TestPyPI release
+### 11.1 First TestPyPI release (already executed)
 
 ```bash
 cd /home/manodhithyaa/Downloads/neural_networks
@@ -448,7 +526,7 @@ TestPyPI project page: <https://test.pypi.org/project/neuralpy-framework/>.
 If validation fails, do **not** approve production; fix the issue and use a
 new version (an uploaded version cannot be reused on that index).
 
-### 11.2 Production PyPI release
+### 11.2 Production PyPI release (pending approval — not executed)
 
 After the TestPyPI validation passes, approve the pending `pypi` deployment
 for that same workflow run:
@@ -487,14 +565,13 @@ gh run watch
 
 ## 12. Limitations, Residual Risks, and Release Status
 
-- **Manual external setup is required** before publishing: GitHub
-  environments/reviewer rules and PyPI/TestPyPI pending Trusted Publishers
-  (section 10). Without them, the workflow build/TestPyPI steps would run on a
-  tag push but publishing would fail at the OIDC exchange.
-- **Actual publishing was not executed or claimed.** Workflow behavior was
-  validated statically and via `actionlint`, and the build/package steps were
-  reproduced locally; the OIDC upload path remains to be verified on the first
-  real tag run.
+- **Manual external setup was required and completed** before the release:
+  GitHub environments/reviewer rules and TestPyPI/PyPI Trusted Publishers
+  (section 10). The `pypi` required-reviewer rule was verified via the GitHub
+  API; TestPyPI OIDC upload succeeded.
+- **TestPyPI publication was executed and verified**; production publication
+  has **not** been executed. The production `publish-pypi` job is waiting for
+  manual approval, and production PyPI remains untouched (HTTP 404).
 - **Declared NumPy lower bound not independently exercised:** packages
   resolved NumPy 2.0.2–2.6.0 across the tested Python versions; `numpy>=1.24`
   remains the declared dependency (no evidence of incompatibility; just not
@@ -512,12 +589,12 @@ gh run watch
   Phase 13 log (e.g., 487-test historical snapshots and old artifact names)
   with a release-preparation note at the top; those historical entries are
   not current release instructions.
-- **Published status:** nothing has been uploaded to TestPyPI or PyPI; no
-  `v1.0.0` tag, GitHub release, environment, or push was created by this
-  work. The repository remains ready for user review and the manual steps
-  above.
+- **Published status:** `neuralpy-framework` 1.0.0 is published on TestPyPI
+  and verified by clean pip installation. Production PyPI has not been
+  uploaded to; the production job is waiting at the `pypi` approval gate.
+  No GitHub release was created.
 
-**Conclusion:** all repository-side technical work for the first release is
-complete and verified locally. Remaining work is user-controlled manual
-configuration and execution of the tag-triggered TestPyPI release, followed
-by TestPyPI validation and production approval.
+**Conclusion:** the first TestPyPI release completed successfully and was
+verified externally. The only remaining release step is explicit user
+approval of the waiting production deployment, which has intentionally not
+been performed.

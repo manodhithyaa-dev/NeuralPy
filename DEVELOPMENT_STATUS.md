@@ -11,7 +11,10 @@ Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1.
 > suite and all 8 examples pass on **Python 3.9–3.14**, the sdist is minimal
 > (no tests/docs/examples/benchmarks/audit/legacy), and the wheel/sdist pass
 > `twine check` and clean-venv installs. Trusted Publishing is configured in
-> `.github/workflows/release.yml` but nothing has been uploaded. See
+> `.github/workflows/release.yml`. On 2026-12-29 the `v1.0.0` tag published
+> `neuralpy-framework` 1.0.0 to TestPyPI and a clean pip install was verified;
+> production PyPI remains untouched and the production job is waiting for
+> manual approval. See
 > [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md),
 > [docs/PACKAGING_AND_DISTRIBUTION.md](docs/PACKAGING_AND_DISTRIBUTION.md),
 > [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and
