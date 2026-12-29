@@ -7,39 +7,159 @@ on:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }}
+    name: Python ${{ matrix.python-version }} / NumPy ${{ matrix.numpy }}
     # Python 3.9 is not available on Ubuntu 26.04 through setup-python, so it
     # stays on Ubuntu 22.04. The newer supported versions use ubuntu-latest.
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        # The package declares 3.9-3.14. Keep the full matrix; pin 3.9 to a
-        # runner image that still provides a compatible Python 3.9 toolchain.
+        # The package declares Python 3.9-3.14 and numpy>=1.24.
+        #
+        # Every supported Python is tested with the latest NumPy release that
+        # pip resolves for that interpreter. The minimum declared NumPy line
+        # (1.24.0) is tested on every Python interpreter it supports
+        # (3.9-3.11); NumPy 1.24 does not support Python 3.12+, so those
+        # floor combinations are intentionally excluded rather than faked.
+        # Python 3.9 is capped at NumPy 2.0.x by NumPy upstream, and Python
+        # 3.10 at NumPy 2.2.x, so "latest" resolves to those newest compatible
+        # releases on those interpreters.
         include:
           - python-version: "3.9"
             runner: ubuntu-22.04
+            numpy: "1.24.0 (minimum)"
+            numpy-spec: "numpy==1.24.0"
+          - python-version: "3.9"
+            runner: ubuntu-22.04
+            numpy: "latest"
+            numpy-spec: "numpy"
           - python-version: "3.10"
             runner: ubuntu-latest
+            numpy: "1.24.0 (minimum)"
+            numpy-spec: "numpy==1.24.0"
+          - python-version: "3.10"
+            runner: ubuntu-latest
+            numpy: "latest"
+            numpy-spec: "numpy"
           - python-version: "3.11"
             runner: ubuntu-latest
+            numpy: "1.24.0 (minimum)"
+            numpy-spec: "numpy==1.24.0"
+          - python-version: "3.11"
+            runner: ubuntu-latest
+            numpy: "latest"
+            numpy-spec: "numpy"
           - python-version: "3.12"
             runner: ubuntu-latest
+            numpy: "latest"
+            numpy-spec: "numpy"
           - python-version: "3.13"
             runner: ubuntu-latest
+            numpy: "latest"
+            numpy-spec: "numpy"
           - python-version: "3.14"
             runner: ubuntu-latest
+            numpy: "latest"
+            numpy-spec: "numpy"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install
+      - name: Install NumPy constraint
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,build]"
+          python -m pip install "${{ matrix.numpy-spec }}"
+      - name: Install
+        run: python -m pip install -e ".[dev,build]"
       - name: Byte-compile
         run: python -m compileall -q neuralpy
+      - name: Validate imports, training, serialization and public API
+        run: |
+          python - <<'PY'
+          import importlib
+          import importlib.metadata as metadata
+          import os
+          import tempfile
+          import warnings
+
+          import numpy as np
+          import neuralpy as nf
+
+          resolved_numpy = np.__version__
+          print("Python", __import__("sys").version.split()[0], "NumPy", resolved_numpy)
+          assert nf.__name__ == "neuralpy"
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.1"
+
+          # Dense construction, forward propagation, training and prediction.
+          rng = np.random.default_rng(0)
+          X = rng.normal(size=(32, 4))
+          y = (X[:, 0] > 0).astype(int)
+          model = nf.Sequential(
+              [nf.Dense(4, 8, seed=0), nf.ReLU(), nf.Dense(8, 2, seed=1)]
+          )
+          forward = nf.Dense(4, 2, seed=0)(X[:4])
+          assert forward.shape == (4, 2)
+          model.compile(optimizer=nf.SGD(lr=0.1), loss=nf.CrossEntropy())
+          history = model.fit(X[:24], y[:24], epochs=2, batch_size=8, verbose=0, seed=0)
+          assert len(history) == 2
+          assert model.predict(X[24:]).shape == (8, 2)
+
+          # Model serialization and training-checkpoint restoration roundtrips.
+          with tempfile.TemporaryDirectory() as tmp:
+              model_path = os.path.join(tmp, "model.npz")
+              nf.save_model(model, model_path)
+              restored = nf.load_model(model_path)
+              np.testing.assert_allclose(restored.predict(X[24:]), model.predict(X[24:]), rtol=0, atol=0)
+
+              ckpt_path = os.path.join(tmp, "training.npz")
+              nf.save_training_checkpoint(
+                  ckpt_path,
+                  model,
+                  optimizer=model.optimizer,
+                  epoch=2,
+                  history=history.history,
+              )
+              fresh = nf.Sequential(
+                  [nf.Dense(4, 8, seed=11), nf.ReLU(), nf.Dense(8, 2, seed=12)]
+              )
+              fresh.compile(optimizer=nf.SGD(lr=0.1), loss=nf.CrossEntropy())
+              state = nf.load_training_checkpoint(ckpt_path, fresh, load_optimizer=True)
+              assert state["epoch"] == 2
+              np.testing.assert_allclose(fresh.predict(X[24:]), model.predict(X[24:]), rtol=0, atol=0)
+
+          # MoE construction and basic execution.
+          moe = nf.MoELayer(4, 3, num_experts=2, hidden_dims=4, seed=0)
+          moe_out = moe(X[:4])
+          assert moe_out.shape == (4, 3)
+
+          # Numerical edge cases: NaN/+inf propagation and extreme finite rows.
+          with warnings.catch_warnings():
+              warnings.simplefilter("error")
+              extreme = np.array([[3e38, -3e38, 0.0]], dtype=np.float32)
+              sm = nf.softmax(extreme)
+              assert sm.dtype == np.float32 and sm[0, 0] == 1.0 and sm[0, 1] == 0.0
+              lsm = nf.log_softmax(extreme)
+              assert lsm[0, 0] == 0.0 and np.isneginf(lsm[0, 1])
+              assert np.all(np.isnan(nf.softmax(np.array([[np.nan, 0.0]]))))
+              assert np.all(np.isnan(nf.log_softmax(np.array([[np.inf, 0.0]]))))
+              all_neg_inf = nf.softmax(np.array([[-np.inf, -np.inf]]))
+              np.testing.assert_array_equal(all_neg_inf, np.zeros((1, 2)))
+
+          # Public API exports.
+          assert len(nf.__all__) == 249
+          missing = [name for name in nf.__all__ if not hasattr(nf, name)]
+          assert not missing, missing
+          for name in nf.__all__:
+              getattr(nf, name)
+          for sub in (
+              "core", "layers", "losses", "optimizers", "architectures", "moe",
+              "training", "parallel", "data", "profiling", "utils",
+          ):
+              module = importlib.import_module(f"neuralpy.{sub}")
+              assert all(hasattr(module, name) for name in module.__all__), sub
+          print("Compatibility smoke OK")
+          PY
       - name: Run tests
         run: python -m pytest -q
       - name: Run examples
@@ -65,17 +185,100 @@ jobs:
         run: python -m build
       - name: Validate distribution metadata
         run: python -m twine check dist/*
+      - name: Create clean-install smoke script
+        run: |
+          cat > /tmp/neuralpy_clean_smoke.py <<'PY'
+          import importlib
+          import importlib.metadata as metadata
+          import os
+          import tempfile
+          import warnings
+
+          import numpy as np
+          import neuralpy as nf
+
+          assert nf.__name__ == "neuralpy"
+          assert "site-packages" in nf.__file__, nf.__file__
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.1"
+
+          # Dense construction, forward propagation, training and inference.
+          rng = np.random.default_rng(0)
+          X = rng.normal(size=(32, 4))
+          y = (X[:, 0] > 0).astype(int)
+          model = nf.Sequential(
+              [nf.Dense(4, 8, seed=0), nf.ReLU(), nf.Dense(8, 2, seed=1)]
+          )
+          assert nf.Dense(4, 2, seed=0)(X[:4]).shape == (4, 2)
+          model.compile(optimizer=nf.SGD(lr=0.1), loss=nf.CrossEntropy())
+          history = model.fit(X[:24], y[:24], epochs=2, batch_size=8, verbose=0, seed=0)
+          assert len(history) == 2
+          assert model.predict(X[24:]).shape == (8, 2)
+
+          # Model serialization and training-checkpoint restoration roundtrips.
+          with tempfile.TemporaryDirectory() as tmp:
+              model_path = os.path.join(tmp, "model.npz")
+              nf.save_model(model, model_path)
+              restored = nf.load_model(model_path)
+              np.testing.assert_allclose(
+                  restored.predict(X[24:]), model.predict(X[24:]), rtol=0, atol=0
+              )
+              ckpt_path = os.path.join(tmp, "training.npz")
+              nf.save_training_checkpoint(
+                  ckpt_path,
+                  model,
+                  optimizer=model.optimizer,
+                  epoch=2,
+                  history=history.history,
+              )
+              fresh = nf.Sequential(
+                  [nf.Dense(4, 8, seed=11), nf.ReLU(), nf.Dense(8, 2, seed=12)]
+              )
+              fresh.compile(optimizer=nf.SGD(lr=0.1), loss=nf.CrossEntropy())
+              state = nf.load_training_checkpoint(ckpt_path, fresh, load_optimizer=True)
+              assert state["epoch"] == 2
+              np.testing.assert_allclose(
+                  fresh.predict(X[24:]), model.predict(X[24:]), rtol=0, atol=0
+              )
+
+          # MoE construction and execution.
+          moe = nf.MoELayer(4, 3, num_experts=2, hidden_dims=4, seed=0)
+          assert moe(X[:4]).shape == (4, 3)
+
+          # Numerical edge cases: NaN/+inf propagation and extreme finite rows.
+          with warnings.catch_warnings():
+              warnings.simplefilter("error")
+              extreme = np.array([[3e38, -3e38, 0.0]], dtype=np.float32)
+              sm = nf.softmax(extreme)
+              assert sm.dtype == np.float32 and sm[0, 0] == 1.0 and sm[0, 1] == 0.0
+              lsm = nf.log_softmax(extreme)
+              assert lsm[0, 0] == 0.0 and np.isneginf(lsm[0, 1])
+              assert np.all(np.isnan(nf.softmax(np.array([[np.nan, 0.0]]))))
+              assert np.all(np.isnan(nf.log_softmax(np.array([[np.inf, 0.0]]))))
+              all_neg_inf = nf.softmax(np.array([[-np.inf, -np.inf]]))
+              np.testing.assert_array_equal(all_neg_inf, np.zeros((1, 2)))
+
+          # Public API exports.
+          assert len(nf.__all__) == 249
+          assert all(hasattr(nf, name) for name in nf.__all__)
+          for sub in (
+              "core", "layers", "losses", "optimizers", "architectures", "moe",
+              "training", "parallel", "data", "profiling", "utils",
+          ):
+              module = importlib.import_module(f"neuralpy.{sub}")
+              assert all(hasattr(module, name) for name in module.__all__), sub
+          print("Clean-install smoke OK:", nf.__version__, nf.__file__)
+          PY
       - name: Install wheel in a clean environment
         run: |
           python -m venv /tmp/cleanenv
           /tmp/cleanenv/bin/python -m pip install --upgrade pip
           /tmp/cleanenv/bin/python -m pip install dist/*.whl
           cd /tmp
-          /tmp/cleanenv/bin/python -c "import neuralpy; assert 'site-packages' in neuralpy.__file__, neuralpy.__file__; print(neuralpy.__version__, neuralpy.__file__)"
+          /tmp/cleanenv/bin/python /tmp/neuralpy_clean_smoke.py
       - name: Install sdist in a clean environment
         run: |
           python -m venv /tmp/sdistenv
           /tmp/sdistenv/bin/python -m pip install --upgrade pip
           /tmp/sdistenv/bin/python -m pip install dist/*.tar.gz
           cd /tmp
-          /tmp/sdistenv/bin/python -c "import neuralpy; assert 'site-packages' in neuralpy.__file__, neuralpy.__file__; print(neuralpy.__version__, neuralpy.__file__)"
+          /tmp/sdistenv/bin/python /tmp/neuralpy_clean_smoke.py
