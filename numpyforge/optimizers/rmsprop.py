@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Optimizer
+from .base import Optimizer, _validate_nonnegative_finite, _validate_positive_finite
 
 
 class RMSProp(Optimizer):
@@ -20,15 +20,11 @@ class RMSProp(Optimizer):
         centered: bool = False,
     ):
         super().__init__(lr=lr, weight_decay=weight_decay)
-        alpha = float(alpha)
-        eps = float(eps)
-        momentum = float(momentum)
-        if not 0.0 <= alpha < 1.0:
+        alpha = _validate_nonnegative_finite(alpha, "alpha")
+        if alpha >= 1.0:
             raise ValueError(f"alpha must be in [0, 1), got {alpha}")
-        if eps <= 0:
-            raise ValueError(f"eps must be positive, got {eps}")
-        if momentum < 0:
-            raise ValueError(f"momentum must be non-negative, got {momentum}")
+        eps = _validate_positive_finite(eps, "eps")
+        momentum = _validate_nonnegative_finite(momentum, "momentum")
         self.alpha = alpha
         self.eps = eps
         self.momentum = momentum
@@ -68,6 +64,11 @@ class RMSProp(Optimizer):
             {"alpha": self.alpha, "eps": self.eps, "momentum": self.momentum, "centered": self.centered}
         )
         return cfg
+
+    @property
+    def state_slots(self) -> int:
+        # square_avg (+ grad_avg when centered) (+ momentum_buffer when momentum > 0).
+        return 1 + (1 if self.centered else 0) + (1 if self.momentum > 0.0 else 0)
 
 
 __all__ = ["RMSProp"]

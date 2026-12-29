@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Optimizer
+from .base import Optimizer, _validate_nonnegative_finite
 
 
 class SGD(Optimizer):
@@ -19,11 +19,9 @@ class SGD(Optimizer):
         nesterov: bool = False,
     ):
         super().__init__(lr=lr, weight_decay=weight_decay)
-        momentum = float(momentum)
-        dampening = float(dampening)
-        if momentum < 0:
-            raise ValueError(f"momentum must be non-negative, got {momentum}")
-        if not 0.0 <= dampening <= 1.0:
+        momentum = _validate_nonnegative_finite(momentum, "momentum")
+        dampening = _validate_nonnegative_finite(dampening, "dampening")
+        if dampening > 1.0:
             raise ValueError(f"dampening must be in [0, 1], got {dampening}")
         if nesterov and (momentum <= 0 or dampening != 0):
             raise ValueError("Nesterov momentum requires momentum > 0 and dampening == 0")
@@ -52,6 +50,10 @@ class SGD(Optimizer):
         cfg = super().get_config()
         cfg.update({"momentum": self.momentum, "dampening": self.dampening, "nesterov": self.nesterov})
         return cfg
+
+    @property
+    def state_slots(self) -> int:
+        return 1 if self.momentum != 0.0 else 0
 
 
 __all__ = ["SGD"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import Optimizer
+from .base import Optimizer, _validate_positive_finite
 
 
 class Adam(Optimizer):
@@ -22,15 +22,26 @@ class Adam(Optimizer):
         amsgrad: bool = False,
     ):
         super().__init__(lr=lr, weight_decay=weight_decay)
+        if isinstance(betas, (str, bytes, bool, np.bool_)):
+            raise ValueError(f"betas must be a pair of floats, got {betas!r}")
         try:
-            beta1, beta2 = (float(betas[0]), float(betas[1]))
-        except (TypeError, IndexError, ValueError) as exc:
+            if len(betas) != 2:
+                raise ValueError(f"betas must be a pair of floats, got {betas!r}")
+            raw_beta1, raw_beta2 = betas[0], betas[1]
+        except (TypeError, KeyError, IndexError) as exc:
             raise ValueError(f"betas must be a pair of floats, got {betas!r}") from exc
-        if not (0.0 <= beta1 < 1.0 and 0.0 <= beta2 < 1.0):
+        parsed = []
+        for raw_beta in (raw_beta1, raw_beta2):
+            if isinstance(raw_beta, (bool, np.bool_)):
+                raise TypeError(f"betas must contain real numbers, got {betas!r}")
+            try:
+                parsed.append(float(raw_beta))
+            except (TypeError, ValueError) as exc:
+                raise TypeError(f"betas must contain real numbers, got {betas!r}") from exc
+        beta1, beta2 = parsed
+        if not (np.isfinite(beta1) and np.isfinite(beta2) and 0.0 <= beta1 < 1.0 and 0.0 <= beta2 < 1.0):
             raise ValueError(f"betas must be in [0, 1), got {betas!r}")
-        eps = float(eps)
-        if eps <= 0:
-            raise ValueError(f"eps must be positive, got {eps}")
+        eps = _validate_positive_finite(eps, "eps")
         self.betas = (beta1, beta2)
         self.eps = eps
         self.amsgrad = bool(amsgrad)
@@ -66,6 +77,11 @@ class Adam(Optimizer):
         cfg = super().get_config()
         cfg.update({"betas": list(self.betas), "eps": self.eps, "amsgrad": self.amsgrad})
         return cfg
+
+    @property
+    def state_slots(self) -> int:
+        # exp_avg + exp_avg_sq (+ max_exp_avg_sq when amsgrad).
+        return 3 if self.amsgrad else 2
 
 
 __all__ = ["Adam"]
