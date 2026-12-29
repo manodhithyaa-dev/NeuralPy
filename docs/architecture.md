@@ -352,8 +352,10 @@ archives store float arrays unchanged).
   side-effect of the measured operation.
 - Memory accounting: `parameter_memory`, `buffer_memory`, `gradient_memory`,
   `optimizer_state_memory`, `estimate_training_memory` (uses actual optimizer
-  state once allocated, otherwise `trainable_bytes * optimizer_slots`) and the
-  `MemoryTracker` context manager around `tracemalloc`.
+  state once allocated, otherwise `trainable_bytes * slots`, where `slots` is
+  the explicit `optimizer_slots` argument or `model.optimizer.state_slots`;
+  plain SGD reports 0) and the `MemoryTracker` context manager around
+  `tracemalloc`.
 - `Profiler(model)` with `profile_forward`, `profile_inference`,
   `profile_backward`, `profile_training_step`, `report(...)` and
   `profile_layers(x, ...)` / `format_layer_profiles(profiles)`. Per-layer

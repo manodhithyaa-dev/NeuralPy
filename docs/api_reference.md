@@ -26,7 +26,7 @@ parameters; see docstrings in the source for full details.
 | `fit(X, y=None, epochs=100, batch_size=32, val=None, log_every=10, *, validation_split=0.0, shuffle=True, callbacks=None, scheduler=None, early_stopping=None, clipnorm=None, clipvalue=None, gradient_accumulation_steps=1, seed=None, verbose=1, restore_best_weights=True, validation_freq=1, parallel=None)` | Train via `Trainer`; returns a `History`. `val` is `(X_val, y_val)`; self-supervised models such as `Autoencoder`/`VAE` accept `y=None`. `parallel` is a `DataParallelRunner`. |
 | `train_step(x, y)` | One optimizer step on a batch; returns the scalar loss. |
 | `predict(x, batch_size=None)` | Eval-mode forward pass returning raw outputs/logits. Saves/restores module training modes. |
-| `evaluate(x, y, batch_size=None, return_metrics=False, metrics=None)` | Mean loss, or dict with `loss`, `data_loss`, `aux_loss` and metrics. |
+| `evaluate(x, y, batch_size=None, return_metrics=False, metrics=None)` | Mean loss, or dict with `loss`, `data_loss`, `aux_loss` and metrics. `loss` includes auxiliary and L1/L2 regularization terms. |
 | `compute_loss(pred, y)` | Returns `(data_loss, grad_pred)`. |
 | `total_auxiliary_loss()` | Sum of `auxiliary_loss()` over all submodules (including self). |
 | `regularization_loss(add_grads=False)` | L1/L2 penalty on decay-eligible trainable parameters and optionally adds their gradients. |
@@ -65,8 +65,11 @@ padding=0, dilation=1, groups=1)`, `conv2d_backward(grad_output, cache)`.
   function of a float array.
 - `grad_check_layer(layer, x, grad_output=None, eps=1e-6, rtol=1e-5,
   atol=1e-7, training=True, seed=0)` — returns a report dict
-  `{passed, max_abs_error, max_rel_error, num_checked, failures}`.
-- `grad_check_model(model, x, y, max_params=10_000, ...)` — checks loss +
+  `{passed, max_abs_error, max_rel_error, num_checked, non_smooth, failures}`.
+  Non-smooth points (e.g. ReLU kinks) are counted in `non_smooth` and excluded
+  from failures.
+- `grad_check_model(model, x, y, eps=1e-6, rtol=1e-5, atol=1e-7,
+  training=True, max_params=None)` — checks loss + auxiliary loss +
   regularization gradients of a compiled model.
 - `format_grad_check(report)` — human-readable summary.
 
@@ -159,7 +162,7 @@ which `Profiler.profile_layers` can profile per layer.
 | Symbol | Description |
 | --- | --- |
 | `Router(input_dim, num_experts, bias=True, init="xavier", temperature=1.0, rng=None, seed=None)` | Linear router producing softmax probabilities; `compute_logits`. |
-| `Expert(input_dim, output_dim, hidden_dims=(128,), activation="relu", dropout=0.0, init="he", seed=None)` | Dense → activation → Dropout → Dense expert MLP. |
+| `Expert(input_dim, output_dim, hidden_dims=(128,), activation="relu", dropout=0.0, init="he", rng=None, seed=None)` | Dense → activation → Dropout → Dense expert MLP. Dropout receives the seeded RNG; a `Module` activation is deep-copied per hidden layer. |
 | `build_expert_factory(...)` | Build a factory matching `MoELayer`'s `expert_factory` signature. |
 | `MoELayer(input_dim, output_dim=None, num_experts=4, hidden_dims=128, top_k=1, strategy="topk", dispatch="sparse", normalize_gates=None, aux_loss_weight=0.01, activation="relu", dropout=0.0, init="he", expert_factory=None, expert_parallel=None, router_temperature=1.0, router_bias=True, seed=None)` | Full MoE layer: router + experts + dispatch + aux loss + routing statistics. |
 | Routing | `top_k_routing`, `top1_routing`, `top2_routing`, `normalize_gates`, `gate_grad_to_raw_grad`, `soft_routing`, `route`. |
@@ -254,8 +257,9 @@ which `Profiler.profile_layers` can profile per layer.
 - Memory: `parameter_memory(model, trainable_only=False, itemsize=None)`,
   `buffer_memory(model)`, `gradient_memory(model, itemsize=None)`,
   `optimizer_state_memory(optimizer)`,
-  `estimate_training_memory(model, optimizer_slots=2, itemsize=None)`,
-  `MemoryTracker(enabled=True)`.
+  `estimate_training_memory(model, optimizer_slots=None, itemsize=None)`,
+  `MemoryTracker(enabled=True)`. `optimizer_slots=None` uses the optimizer's
+  `state_slots` property (plain SGD: 0; Adam/AdamW: 2, or 3 with AMSGrad).
 - Layer profiling: `Profiler(model)`, `LayerProfile`,
   `format_layer_profiles(profiles)`.
 

@@ -324,9 +324,16 @@ losses (legacy compatibility) and also has:
 - `history.history` — dictionary of per-epoch lists. Training keys include
   `loss`, `data_loss`, `reg_loss`, `lr` and `time` (plus `aux_loss` for models
   with auxiliary losses); validation adds `val_loss`, `val_data_loss`,
-  `val_aux_loss` and metric keys such as `val_accuracy`.
+  `val_aux_loss` and metric keys such as `val_accuracy`. Every list has the
+  same length as `history.epoch`; epochs where validation did not run (when
+  `validation_freq > 1`) are padded with `NaN`.
 - `history.epoch` — epoch indices.
 - `history.best`, `history.best_epoch`, `history.stopped_epoch`.
+
+Callbacks that monitor a validation key (`EarlyStopping`, `ModelCheckpoint`,
+`BestModelCheckpoint`) ignore epochs with non-finite values, so they will not
+advance or fail on epochs skipped by `validation_freq` and wait until the
+first validation result before acting.
 
 Training-set accuracy/metrics are not computed per epoch; use `evaluate` on
 the training data if you need them.
@@ -1046,7 +1053,9 @@ print(tracker.delta_peak_bytes, tracker.delta_mb)
   measurements (RNG state is not restored).
 - Memory helpers: `parameter_memory`, `buffer_memory`, `gradient_memory`,
   `optimizer_state_memory`, `estimate_training_memory` and `MemoryTracker`
-  (a `tracemalloc`-based context manager).
+  (a `tracemalloc`-based context manager). `estimate_training_memory` reads
+  the optimizer's `state_slots` count (plain SGD = 0, momentum SGD = 1,
+  Adam/AdamW/RMSProp = 2 by default); pass `optimizer_slots=` to override.
 - Per-layer profiling requires a top-level `layers` `ModuleList`
   (`Sequential`, `MLP`, CNN classifiers). Other models return an error entry
   in `Profiler.report(..., include_layers=True)` instead of failing.
@@ -1098,8 +1107,11 @@ assert report["passed"], report
 
 `grad_check_layer` and `grad_check_model` use central finite differences and
 return a report dictionary (`passed`, `max_abs_error`, `max_rel_error`,
-`num_checked`, `failures`); `format_grad_check(report)` renders a readable
-summary. They restore RNG/buffer state and clear gradients on exit. New losses,
+`num_checked`, `non_smooth`, `failures`); `format_grad_check(report)` renders a
+readable summary. Non-smooth points such as ReLU kinks are detected from the
+disagreement between forward and backward difference estimates and are counted
+in `non_smooth` instead of being reported as gradient failures. They restore
+RNG/buffer state and clear gradients on exit. New losses,
 optimizers and architectures can be registered with `register_loss`,
 `register_optimizer` and `register_architecture` so string aliases and config
 round-tripping work.
@@ -1279,18 +1291,21 @@ the sub-packages; each sub-package also defines its own `__all__`.
 .venv/bin/python -m pytest tests -q          # or: python -m pytest tests -q
 ```
 
-Current result: **487 passed in ~5 s** (Python 3.14.4, NumPy 2.5.5).
+Current result: **787 passed in ~6 s** (Python 3.14.4, NumPy 2.5.5).
 The suite covers core modules and serialization, every layer (including
 numerical gradient checks), losses/optimizers, training callbacks and
 checkpoint resume, all architectures, the MoE engine, data utilities,
 parallel parity across sequential/thread/process backends, pruning/quantization
-and profiling, legacy Iris loading, and packaging/metadata consistency.
+and profiling, legacy Iris loading, packaging/metadata consistency, and the
+audit/remediation regression and integration suites.
 
-Test files: `test_core.py` (65), `test_layers.py` (72),
-`test_losses_optimizers.py` (30), `test_training.py` (40),
-`test_architectures.py` (96), `test_moe.py` (42), `test_data.py` (22),
-`test_parallel.py` (37), `test_utils.py` (43), `test_profiling.py` (17),
-`test_packaging.py` (23).
+Test files: `test_core.py`, `test_layers.py`, `test_losses_optimizers.py`,
+`test_training.py`, `test_architectures.py`, `test_moe.py`, `test_data.py`,
+`test_parallel.py`, `test_utils.py`, `test_profiling.py`,
+`test_packaging.py`, `test_audit_regressions.py`,
+`test_remediation_regressions.py` (47 tests for the nine remediation fixes)
+and `test_integration_remediation.py` (20 cross-component, concurrency and
+process-pool robustness tests).
 
 ### Running the benchmarks
 
@@ -1485,22 +1500,44 @@ is heavy.
 
 ## Documentation and development status
 
+- [GETTING_STARTED.md](GETTING_STARTED.md) — install, first model, first
+  training run, and next steps.
 - [USAGE_GUIDE.md](USAGE_GUIDE.md) — comprehensive standalone usage guide:
   installation, core concepts, every public module/class/method/parameter,
   workflows, examples, legacy compatibility, limitations, troubleshooting and
   complete public API coverage.
+- [API_REFERENCE.md](API_REFERENCE.md) — complete public API reference
+  (root-level overview plus links to the detailed [docs/api_reference.md](docs/api_reference.md)).
+- [ARCHITECTURE.md](ARCHITECTURE.md) — design overview and links to
+  [docs/architecture.md](docs/architecture.md).
+- [FEATURES.md](FEATURES.md) — feature catalogue with implementation status
+  and limitations.
+- [docs/](docs/) — deep-dive guides: mathematics, layers, activations, losses,
+  optimizers, backpropagation, initialization, regularization, MoE, attention
+  and transformers, CNNs, VAEs, training, checkpoints and serialization, data
+  pipeline, parallel processing, profiling/benchmarking, numerical stability,
+  gradient validation, reproducibility, thread safety, known limitations,
+  compatibility, test coverage, project structure, coding standards, testing,
+  adding layers/optimizers, debugging, release, packaging, migration and FAQ.
+- [docs/api_reference.md](docs/api_reference.md) — signatures and summaries
+  of the public API across all sub-packages.
 - [docs/architecture.md](docs/architecture.md) — design, core object model,
   serialization format, MoE/parallel internals, pruning/quantization details,
   extension guide and the legacy bug-fix table.
-- [docs/api_reference.md](docs/api_reference.md) — signatures and summaries
-  of the public API across all sub-packages.
 - [docs/guides.md](docs/guides.md) — practical workflow guides and code
   recipes.
 - [docs/benchmarks.md](docs/benchmarks.md) — full benchmark tables,
   environment details and observations.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md),
+  [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md),
+  [ROADMAP.md](ROADMAP.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) — phase-by-phase completed
   work, bugs found/fixed during testing, test and benchmark results,
   packaging verification, known limitations and remaining/future work.
+- [audit/](audit/) — the original audit reports and the remediation reports
+  (`REMEDIATION_PLAN.md`, `REMEDIATION_REPORT.md`,
+  `POST_REMEDIATION_TEST_REPORT.md`, `DOCUMENTATION_REPORT.md`,
+  `RELEASE_READINESS_REPORT.md`, `REMEDIATION_EXECUTION_LOG.md`).
 - [examples/](examples/) — runnable end-to-end scripts.
 
 Current development status: **Phase 13 complete** — implemented, tested,

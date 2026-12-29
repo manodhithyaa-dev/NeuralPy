@@ -362,7 +362,7 @@ Delegates to `Trainer`. Key points:
 | `epochs`, `batch_size` | Positive integers. |
 | `val=(X_val, y_val)` | Explicit validation arrays. For self-supervised models `val=(X_val, None)` is allowed. Mutually exclusive with `validation_split`. |
 | `validation_split` | Fraction in `[0, 1)` held out from the training arrays using the trainer's seeded shuffle RNG. |
-| `validation_freq` | Evaluate validation every N epochs. `ReduceLROnPlateau` requires `validation_freq=1`. |
+| `validation_freq` | Evaluate validation every N epochs. `ReduceLROnPlateau` requires `validation_freq=1`. In `History`, validation keys on skipped epochs are `NaN`, so every list stays aligned with `history.epoch`; callbacks ignore non-finite monitored values. |
 | `shuffle` | Shuffle training indices each epoch with the seeded trainer RNG. |
 | `seed` | Seeds the trainer's batch-shuffling/validation-split RNG (not model weight init). |
 | `callbacks` | Iterable of **`Callback` instances** — classes or plain functions are rejected with `TypeError`. |
@@ -546,7 +546,7 @@ format_grad_check(report) -> str
 - `numerical_gradient(func, x, eps=1e-6)` computes central finite differences of a scalar function `func(x)`.
 - `grad_check_layer` checks parameter gradients and input gradients (if the input is floating point; integer inputs such as embedding indices skip the input check). It captures and restores RNG/buffer state, clears gradients on exit, uses a deterministic probe output unless `grad_output` is supplied, and works with `training=True` (default) so stochastic layers are handled consistently.
 - `grad_check_model` checks parameter gradients of the **data loss plus auxiliary loss plus configured L1/L2 regularization** with respect to parameters only. `max_params=None` checks all parameters; pass an integer to sample/limit the number checked.
-- Both return a report dictionary with `passed`, `max_abs_error`, `max_rel_error`, `num_checked`, `failures` (plus layer-specific details). `format_grad_check(report)` renders a readable summary.
+- Both return a report dictionary with `passed`, `max_abs_error`, `max_rel_error`, `num_checked`, `non_smooth`, `failures` (plus layer-specific details). Perturbations that straddle a non-smooth point (such as a ReLU kink) are detected from the forward/backward finite-difference disagreement, counted in `non_smooth`, and excluded from the pass/fail comparison. `format_grad_check(report)` renders a readable summary including the non-smooth count.
 - For `CrossEntropy`/`BinaryCrossEntropy`, provide targets the loss accepts (integer labels or soft targets for CE; `[0, 1]` targets for BCE).
 
 ```python
@@ -1171,7 +1171,7 @@ history = trainer.train(X, y=None, epochs=None, validation_data=None)
 - `epochs` overrides constructor `epochs` for this call; `validation_data` overrides constructor validation data. Returns `History`.
 - Before the loop, validation data is resolved/resplit (using `self.rng` when `validation_split` is used). If `resume_from` is set, the checkpoint is loaded after `on_train_begin` and training continues for the requested number of epochs starting from the saved epoch (`start_epoch + epochs` is the target).
 - Each epoch: `on_epoch_begin` → shuffle batches with `self.rng` (if `shuffle`) → group micro-batches by `gradient_accumulation_steps` → zero grads → forward/loss/backward per micro-batch (weighted by sample count; uses `parallel.accumulate_gradients` when `parallel` is set) → add regularization gradients → clip (norm then value) → `optimizer.step` → batch callbacks (`logs = {"batch", "num_batches", "loss", "size"}`).
-- Validation runs every `validation_freq` epochs via `evaluate_predictions` with **default metrics for the loss** (not `model.metrics`). When `validation_freq == 1`, the best validation state is tracked.
+- Validation runs every `validation_freq` epochs via `evaluate_predictions` with **default metrics for the loss** (not `model.metrics`). When `validation_freq == 1`, the best validation state is tracked. On epochs skipped by `validation_freq`, `History.record` pads missing validation keys with `NaN` (and back-fills later-appearing keys), so every list in `history.history` always has the same length as `history.epoch`. `EarlyStopping`/`ModelCheckpoint`/`BestModelCheckpoint` skip non-finite monitored values and do not act until a validation epoch has produced one. `Trainer.validation_active` records whether validation data was resolved.
 - Scheduler is stepped once per epoch **after** validation (`ReduceLROnPlateau.step(val_loss)`, others `.step()`), then `lr` and epoch `time` are logged.
 - At the end, `on_train_end` fires, then if `restore_best_weights` and a best validation state was captured (`validation_freq == 1`), it is restored. (`EarlyStopping` may also restore its own best weights during `on_train_end`.)
 - `history.best`/`history.best_epoch` reflect the best validation loss when tracked; `history.stopped_epoch` reflects early stopping when triggered.
@@ -1199,7 +1199,7 @@ For most users, `model.fit(...)` is the convenient entry point; use `Trainer` di
 - `params` — dict of training parameters (e.g. `{"epochs": ..., "batch_size": ...}`).
 - `best`, `best_epoch` — best validation loss/epoch when validation ran with `validation_freq=1`.
 - `stopped_epoch` — epoch at which training stopped, if early stopping fired.
-- `record(epoch, logs)` — append one epoch record.
+- `record(epoch, logs)` — append one epoch record. Keys absent from `logs` (e.g. validation metrics on epochs skipped by `validation_freq`) are stored as `NaN`, and keys seen for the first time later are back-filled with `NaN`, so all lists remain the same length as `epoch`.
 - `replace(history_dict, last_epoch=None)` — rebuild from a saved history dict (used on checkpoint resume).
 
 History keys: training `loss`, `data_loss`, `lr`, `time`; `aux_loss` and `reg_loss` appear only when nonzero in that epoch; validation adds `val_loss`, `val_data_loss`, `val_aux_loss` and metric keys (`val_accuracy`, ...). Training-set accuracy is not recorded per epoch; evaluate on training data for that.
@@ -1679,7 +1679,7 @@ parameter_memory(model, trainable_only=False, itemsize=None) -> dict
 buffer_memory(model) -> dict
 gradient_memory(model, itemsize=None) -> int
 optimizer_state_memory(optimizer) -> dict
-estimate_training_memory(model, optimizer_slots=2, itemsize=None) -> dict
+estimate_training_memory(model, optimizer_slots=None, itemsize=None) -> dict
 MemoryTracker()
 ```
 
@@ -1687,7 +1687,7 @@ MemoryTracker()
 - `buffer_memory`: `{"total_bytes", "total_mb", "by_buffer"}`.
 - `gradient_memory`: total bytes for one gradient array per parameter (uses existing grad dtype or 8 bytes; `itemsize` overrides).
 - `optimizer_state_memory`: actual byte usage of optimizer state arrays (`{"total_bytes", "total_mb", "by_parameter"}`), empty before the first optimizer step.
-- `estimate_training_memory`: returns `parameter_bytes`, `trainable_parameter_bytes`, `buffer_bytes`, `gradient_bytes`, `optimizer_state_bytes`, `optimizer_bytes_source`, `total_bytes`, `total_mb`, `notes`. Optimizer state uses actual allocated bytes if present; otherwise `trainable_parameter_bytes * optimizer_slots` (default 2 for Adam/AdamW; SGD with momentum uses 1, plain SGD 0). **Excludes activations, temporaries and Python overhead.**
+- `estimate_training_memory`: returns `parameter_bytes`, `trainable_parameter_bytes`, `buffer_bytes`, `gradient_bytes`, `optimizer_state_bytes`, `optimizer_bytes_source`, `total_bytes`, `total_mb`, `notes`. Optimizer state uses actual allocated bytes if present; otherwise `trainable_parameter_bytes * slots`, where `slots` comes from the optimizer's `state_slots` property (plain SGD = 0, SGD with momentum = 1, Adam/AdamW = 2, Adam with `amsgrad=True` = 3, RMSProp = 1 + centered + momentum) unless an explicit `optimizer_slots=` override is passed. If no optimizer is attached the fallback is 2. **Excludes activations, temporaries and Python overhead.**
 - `MemoryTracker()` takes **no constructor arguments** (the `enabled` attribute defaults to `True` and can be set to `False` on an instance). It is a `tracemalloc` context manager; after exit, attributes `before_bytes`, `current_bytes`, `peak_bytes`, `delta_bytes`, `delta_peak_bytes` hold byte counts, and `to_dict()` additionally provides `delta_mb`, `delta_peak_mb`. If tracing was already active, it resets peak instead of starting/stopping tracemalloc; nested contexts behave accordingly.
 
 ```python
@@ -1696,6 +1696,7 @@ from numpyforge.profiling import (
 )
 
 print(parameter_memory(model)["total_bytes"])
+print(estimate_training_memory(model)["total_bytes"])          # uses optimizer.state_slots
 print(estimate_training_memory(model, optimizer_slots=2)["total_bytes"])
 
 with MemoryTracker() as tracker:
@@ -1976,7 +1977,7 @@ Parameters/modules register only when assigned directly as attributes. Use `Modu
 `ModelCheckpoint` formats only the `{epoch}` and `{<monitor>}` placeholders (ordinary Python format specs such as `{epoch:03d}` and `{val_loss:.4f}` work, but other brace expressions raise `ValueError`), and it requires the parent directory to already exist. Create it with `os.makedirs(..., exist_ok=True)` or use `BestModelCheckpoint`/`CheckpointManager`/`CSVLogger`, which create directories.
 
 **`ValueError: ModelCheckpoint monitor 'val_loss' not found` / `EarlyStopping` monitor error.**  
-Validation keys only exist when validation data or `validation_split` is used and the epoch ran validation (`validation_freq`). For training-only runs monitor `"loss"`. With `validation_freq > 1`, validation keys are absent on intermediate epochs, so monitoring them will fail.
+Validation keys only exist when validation data or `validation_split` is used. For training-only runs monitor `"loss"`. With `validation_freq > 1`, validation keys are absent before the first validation epoch and `NaN` on skipped epochs; `EarlyStopping`/`ModelCheckpoint`/`BestModelCheckpoint` ignore `NaN` values and wait for the first finite validation result. A custom callback reading `val_loss` directly should check for `NaN`.
 
 **`ValueError: ReduceLROnPlateau requires validation data` or `validation_freq=1`.**  
 Pass `val=(X_val, y_val)`/`validation_data=` or `validation_split`, and keep `validation_freq=1` (the trainer passes `val_loss` to the scheduler).
