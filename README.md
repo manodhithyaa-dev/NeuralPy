@@ -1231,6 +1231,7 @@ network access to fetch Iris. The four legacy files live together in
 ```text
 .
 ├── README.md                     # this file
+├── USAGE_GUIDE.md                # comprehensive standalone usage guide and API coverage
 ├── LICENSE                       # MIT license
 ├── DEVELOPMENT_STATUS.md         # completed/remaining work, bugs, test & benchmark status
 ├── pyproject.toml                # package metadata and tool configuration
@@ -1484,6 +1485,10 @@ is heavy.
 
 ## Documentation and development status
 
+- [USAGE_GUIDE.md](USAGE_GUIDE.md) — comprehensive standalone usage guide:
+  installation, core concepts, every public module/class/method/parameter,
+  workflows, examples, legacy compatibility, limitations, troubleshooting and
+  complete public API coverage.
 - [docs/architecture.md](docs/architecture.md) — design, core object model,
   serialization format, MoE/parallel internals, pruning/quantization details,
   extension guide and the legacy bug-fix table.
