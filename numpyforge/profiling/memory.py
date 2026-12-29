@@ -7,6 +7,17 @@ import tracemalloc
 import numpy as np
 
 
+def _validate_itemsize(itemsize):
+    """Validate an optional storage item size in bytes."""
+    if itemsize is None:
+        return None
+    if isinstance(itemsize, (bool, np.bool_)) or not isinstance(itemsize, (int, np.integer)):
+        raise TypeError(f"itemsize must be a positive integer or None, got {type(itemsize).__name__}")
+    if int(itemsize) <= 0:
+        raise ValueError(f"itemsize must be positive, got {itemsize!r}")
+    return int(itemsize)
+
+
 def _iter_named_parameters(model):
     if hasattr(model, "named_parameters"):
         return list(model.named_parameters())
@@ -15,6 +26,7 @@ def _iter_named_parameters(model):
 
 def parameter_memory(model, trainable_only: bool = False, itemsize: int | None = None) -> dict:
     """Byte usage of parameter arrays (``itemsize`` overrides the storage dtype)."""
+    itemsize = _validate_itemsize(itemsize)
     by_param = {}
     total = 0
     for name, p in _iter_named_parameters(model):
@@ -44,6 +56,7 @@ def buffer_memory(model) -> dict:
 
 def gradient_memory(model, itemsize: int | None = None) -> int:
     """Bytes required to store one gradient array per parameter."""
+    itemsize = _validate_itemsize(itemsize)
     total = 0
     for _, p in _iter_named_parameters(model):
         size = int(p.size)
@@ -70,7 +83,7 @@ def optimizer_state_memory(optimizer) -> dict:
 
 def estimate_training_memory(
     model,
-    optimizer_slots: int = 2,
+    optimizer_slots: int | None = None,
     itemsize: int | None = None,
 ) -> dict:
     """Rough lower-bound memory for a model's state during training.
@@ -79,18 +92,24 @@ def estimate_training_memory(
       * parameter arrays,
       * buffer arrays,
       * one gradient array per parameter,
-      * ``optimizer_slots`` arrays per trainable parameter (Adam/AdamW use 2:
-        first and second moments; SGD with momentum uses 1; plain SGD 0).  If
-        ``model.optimizer`` has already allocated real state arrays, their
-        actual size is used instead of the estimate.
+      * ``optimizer_slots`` arrays per trainable parameter.  When
+        ``optimizer_slots`` is ``None`` (the default) the count is taken from
+        ``model.optimizer.state_slots`` when available (Adam/AdamW: 2, or 3 with
+        AMSGrad; SGD with momentum: 1; plain SGD: 0), falling back to 2.  Pass
+        an explicit integer to override.  If the optimizer has already
+        allocated real state arrays, their actual size is used instead of the
+        estimate.
 
     **Not included**: intermediate activations of a forward pass (depends on
     batch size and architecture), Python object overhead, temporary arrays.
     """
-    if isinstance(optimizer_slots, (bool, np.bool_)) or not isinstance(optimizer_slots, (int, np.integer)):
-        raise TypeError(f"optimizer_slots must be an integer, got {type(optimizer_slots).__name__}")
-    if optimizer_slots < 0:
-        raise ValueError(f"optimizer_slots must be a non-negative integer, got {optimizer_slots!r}")
+    if optimizer_slots is not None:
+        if isinstance(optimizer_slots, (bool, np.bool_)) or not isinstance(optimizer_slots, (int, np.integer)):
+            raise TypeError(f"optimizer_slots must be an integer, got {type(optimizer_slots).__name__}")
+        if optimizer_slots < 0:
+            raise ValueError(f"optimizer_slots must be a non-negative integer, got {optimizer_slots!r}")
+        optimizer_slots = int(optimizer_slots)
+    itemsize = _validate_itemsize(itemsize)
     params = parameter_memory(model, trainable_only=False, itemsize=itemsize)
     trainable = parameter_memory(model, trainable_only=True, itemsize=itemsize)
     buffers = buffer_memory(model)
@@ -99,7 +118,13 @@ def estimate_training_memory(
     opt = getattr(model, "optimizer", None)
     if opt is not None:
         actual_opt = optimizer_state_memory(opt)["total_bytes"]
-    estimated_opt = int(trainable["total_bytes"]) * int(optimizer_slots)
+    if optimizer_slots is not None:
+        slots = optimizer_slots
+    elif opt is not None:
+        slots = int(getattr(opt, "state_slots", 2))
+    else:
+        slots = 2
+    estimated_opt = int(trainable["total_bytes"]) * int(slots)
     opt_bytes = actual_opt if actual_opt else estimated_opt
     # Trainable parameters are a subset of all parameters, so summing the
     # optimizer estimate with all parameters never double counts.
@@ -110,7 +135,7 @@ def estimate_training_memory(
         "buffer_bytes": int(buffers["total_bytes"]),
         "gradient_bytes": int(grads),
         "optimizer_state_bytes": int(opt_bytes),
-        "optimizer_bytes_source": "actual" if actual_opt else f"estimated({optimizer_slots} slots per trainable param)",
+        "optimizer_bytes_source": "actual" if actual_opt else f"estimated({slots} slots per trainable param)",
         "total_bytes": int(total),
         "total_mb": total / (1024.0**2),
         "notes": "Excludes forward/backward activation memory, temporaries and Python overhead.",

@@ -100,7 +100,7 @@ class Profiler:
             for i, layer in enumerate(layers):
                 inp = inputs[i]
                 timing = _time_layer(layer, inp, training, repeats, warmup, names[i])
-                direct = sum(p.size for p in layer._parameters.values())
+                direct = sum(p.size for _, p in layer.named_parameters())
                 profiles.append(
                     LayerProfile(
                         name=names[i],
