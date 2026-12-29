@@ -14,7 +14,7 @@ from ..layers.dropout import Dropout
 from ..layers.flatten import Flatten
 from ..layers.pooling import MaxPool2D
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_int, check_probability
 from .base import (
     Architecture,
     activation_name,
@@ -117,7 +117,7 @@ class BasicCNN(Architecture):
         self.pool_size = _check_positive_int(pool_size, "pool_size")
         self.hidden_dims = resolve_dims(hidden_dims, "hidden_dims", allow_empty=True)
         self.activation = activation_name(activation)
-        dropout = float(dropout)
+        dropout = check_probability(dropout, "dropout", allow_one=False)
         if not 0.0 <= dropout < 1.0:
             raise ValueError(f"dropout must be in [0, 1), got {dropout}")
         self.dropout = dropout

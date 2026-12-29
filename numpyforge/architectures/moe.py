@@ -10,7 +10,7 @@ from ..layers.dense import Dense
 from ..layers.flatten import Flatten
 from ..moe.moe import MoELayer
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_int, check_probability
 from .base import (
     Architecture,
     metrics_to_config,
@@ -21,7 +21,7 @@ from .cnn import _build_conv_trunk
 
 
 def _check_dropout(dropout) -> float:
-    dropout = float(dropout)
+    dropout = check_probability(dropout, "dropout", allow_one=False)
     if not 0.0 <= dropout < 1.0:
         raise ValueError(f"dropout must be in [0, 1), got {dropout}")
     return dropout

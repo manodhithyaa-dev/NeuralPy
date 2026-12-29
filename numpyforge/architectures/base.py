@@ -12,6 +12,7 @@ from ..layers.residual import resolve_norm
 from ..losses.base import resolve_loss
 from ..optimizers import Adam, resolve_optimizer
 from ..utils.random import get_rng
+from ..utils.validation import check_positive_finite
 
 
 def resolve_dims(dims, name: str, allow_empty: bool = True) -> tuple[int, ...]:
@@ -144,9 +145,7 @@ class Architecture(Model):
         default_loss=None,
     ):
         """Compile the model with the given (or default) loss and optimizer."""
-        lr = float(lr)
-        if not np.isfinite(lr) or lr <= 0:
-            raise ValueError(f"lr must be a positive finite number, got {lr}")
+        lr = check_positive_finite(lr, "lr")
         if loss is None:
             loss = self.default_loss if default_loss is None else default_loss
         if loss is None:

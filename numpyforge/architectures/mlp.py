@@ -11,7 +11,7 @@ from ..layers.dense import Dense
 from ..layers.dropout import Dropout
 from ..layers.residual import ResidualMLPBlock
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_int, check_probability
 from .base import (
     Architecture,
     activation_name,
@@ -23,7 +23,7 @@ from .base import (
 
 
 def _check_dropout(dropout) -> float:
-    dropout = float(dropout)
+    dropout = check_probability(dropout, "dropout", allow_one=False)
     if not 0.0 <= dropout < 1.0:
         raise ValueError(f"dropout must be in [0, 1), got {dropout}")
     return dropout

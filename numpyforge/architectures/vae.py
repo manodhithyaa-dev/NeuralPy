@@ -12,7 +12,7 @@ from ..layers.dropout import Dropout
 from ..losses.base import resolve_loss
 from ..losses.regression import MSE
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_positive_int, check_probability
 from .base import (
     Architecture,
     activation_name,
@@ -101,7 +101,7 @@ class VariationalAutoencoder(Architecture):
         self.decoder_dims = resolve_dims(decoder_dims, "decoder_dims", allow_empty=True)
         self.activation = activation_name(activation)
         self.output_activation = activation_name(output_activation)
-        dropout = float(dropout)
+        dropout = check_probability(dropout, "dropout", allow_one=False)
         if not 0.0 <= dropout < 1.0:
             raise ValueError(f"dropout must be in [0, 1), got {dropout}")
         self.dropout = dropout
