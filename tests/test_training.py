@@ -150,9 +150,14 @@ class TestTrainerBasics:
         hist = model.fit(
             X, y, epochs=4, batch_size=8, verbose=0, seed=0, validation_freq=2, val=(X[:8], y[:8])
         )
-        # Only epochs 2 and 4 run validation, so val_loss has two entries.
-        assert len(hist.history["val_loss"]) == 2
+        # Every history list is aligned with the epoch list; validation metrics
+        # are NaN on epochs where validation did not run (validation_freq=2).
+        assert len(hist.history["val_loss"]) == 4
         assert len(hist.history["loss"]) == 4
+        assert len(hist.epoch) == 4
+        val = hist.history["val_loss"]
+        assert np.isnan(val[0]) and np.isnan(val[2])
+        assert np.isfinite(val[1]) and np.isfinite(val[3])
 
     def test_validation_freq_records_actual_validation_epochs(self, small_regression):
         X, y = small_regression
@@ -162,7 +167,10 @@ class TestTrainerBasics:
 
         class Recorder(Callback):
             def on_epoch_begin(self, trainer):
-                records[trainer.epoch] = len(trainer.history.get("val_loss", []))
+                # History lists are NaN-padded, so count finite entries to get
+                # the number of epochs that actually ran validation.
+                vals = trainer.history.get("val_loss", [])
+                records[trainer.epoch] = sum(np.isfinite(v) for v in vals)
 
         model.fit(
             X,
