@@ -1,0 +1,132 @@
+name: Release
+
+# Publishing is only reachable from a version tag push. No branch pushes,
+# pull requests, or manual dispatch can start this workflow.
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+# Keep top-level permissions read-only; id-token: write is granted only to
+# the two publishing jobs that use Trusted Publishing.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Validate, test and build distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install package and build tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,build]"
+      - name: Validate version tag, metadata and package version
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          import tomllib
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          match = re.fullmatch(r"v(\d+\.\d+\.\d+)", tag)
+          if match is None:
+              raise SystemExit(
+                  f"Release tag {tag!r} must match vMAJOR.MINOR.PATCH (for example v1.0.0)"
+              )
+          tag_version = match.group(1)
+          project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
+          init_source = Path("neuralpy/__init__.py").read_text(encoding="utf-8")
+          version_match = re.search(r'^__version__\s*=\s*"([^"]+)"', init_source, re.MULTILINE)
+          if version_match is None:
+              raise SystemExit("Could not find __version__ in neuralpy/__init__.py")
+          package_version = version_match.group(1)
+          versions = {
+              "tag": tag_version,
+              "pyproject.toml": project.get("version"),
+              "neuralpy.__version__": package_version,
+          }
+          if len(set(versions.values())) != 1:
+              raise SystemExit(f"Release versions do not match: {versions}")
+          if project.get("name") != "neuralpy-framework":
+              raise SystemExit(f"Unexpected distribution name: {project.get('name')!r}")
+          print(f"Validated {tag}: distribution=neuralpy-framework version={tag_version}")
+          PY
+      - name: Run full test suite
+        run: python -m pytest -q
+      - name: Verify examples
+        run: |
+          for example in examples/*.py; do
+            echo "Running $example"
+            python "$example"
+          done
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Check distribution metadata
+        run: python -m twine check dist/*
+      - name: Smoke-test wheel in a clean environment
+        run: |
+          python -m venv /tmp/release-wheel-env
+          /tmp/release-wheel-env/bin/python -m pip install --upgrade pip
+          /tmp/release-wheel-env/bin/python -m pip install dist/*.whl
+          cd /tmp
+          /tmp/release-wheel-env/bin/python -c "import neuralpy; assert 'site-packages' in neuralpy.__file__, neuralpy.__file__; print(neuralpy.__version__, neuralpy.__file__)"
+      - name: Upload distributions for publishing jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-package-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/neuralpy-framework
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist
+      - name: Publish distributions to TestPyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist
+          # PEP 740 attestations are generated automatically for Trusted
+          # Publishing; set explicitly so the intent is visible and auditable.
+          attestations: true
+
+  publish-pypi:
+    name: Publish to PyPI (requires manual approval)
+    needs: [build, publish-testpypi]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/neuralpy-framework
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist
+      - name: Publish distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+          attestations: true

@@ -1,14 +1,17 @@
-# Files shipped in the source distribution (sdist) in addition to the package.
+# Minimal source distribution: package sources, metadata, README and LICENSE.
 include LICENSE
 include README.md
-include DEVELOPMENT_STATUS.md
 include pyproject.toml
-include legacy/neural_network.py
-include legacy/main.py
-include legacy/iris_model.npz
-include legacy/iris_preprocessing.npz
+include neuralpy/py.typed
 
-recursive-include docs *.md
-recursive-include examples *.py
-recursive-include benchmarks *.py *.json
-recursive-include tests *.py
+# Development-only directories are kept in the repository, not the sdist.
+prune .github
+prune .venv
+prune audit
+prune benchmarks
+prune docs
+prune examples
+prune legacy
+prune tests
+
+global-exclude __pycache__ *.py[cod] .pytest_cache/*

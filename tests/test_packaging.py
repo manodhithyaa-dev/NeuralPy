@@ -102,7 +102,10 @@ class TestPublicApi:
 
 class TestProjectMetadata:
     def _pyproject(self):
-        tomllib = pytest.importorskip("tomllib")
+        try:
+            import tomllib
+        except ModuleNotFoundError:  # Python < 3.11
+            import tomli as tomllib
         with open(ROOT / "pyproject.toml", "rb") as handle:
             return tomllib.load(handle)
 
@@ -110,7 +113,7 @@ class TestProjectMetadata:
         data = self._pyproject()
         project = data["project"]
         build = data["build-system"]
-        assert project["name"] == "neuralpy"
+        assert project["name"] == "neuralpy-framework"
         assert project["version"] == neuralpy.__version__
         assert build["build-backend"] == "setuptools.build_meta"
         assert any(dep.startswith("numpy") for dep in project["dependencies"])
