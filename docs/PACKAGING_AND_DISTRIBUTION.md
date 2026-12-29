@@ -11,7 +11,7 @@ From [`pyproject.toml`](../pyproject.toml):
 
 - **Distribution name:** `neuralpy-framework`
 - **Import package:** `neuralpy` (the distribution and import names differ)
-- **Version:** `1.0.0`
+- **Version:** `1.0.1`
 - **Runtime dependency:** `numpy>=1.24` (the only one)
 - **Python:** `>=3.9`
 - **License:** MIT, declared as `license = "MIT"` with
@@ -71,7 +71,7 @@ package be imported from any working directory.
 ### Installing a built wheel
 
 ```bash
-pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 ```
 
 ## Building the distributions
@@ -86,8 +86,8 @@ python -m twine check dist/*
 
 This produces two artifacts in `dist/`:
 
-- `dist/neuralpy_framework-1.0.0-py3-none-any.whl` — the wheel.
-- `dist/neuralpy_framework-1.0.0.tar.gz` — the source distribution (sdist).
+- `dist/neuralpy_framework-1.0.1-py3-none-any.whl` — the wheel.
+- `dist/neuralpy_framework-1.0.1.tar.gz` — the source distribution (sdist).
 
 An alternative that does not require the `build` package:
 
@@ -144,15 +144,15 @@ standalone `legacy/` fixtures stay in the repository and are not bundled.
 ```bash
 python -m venv /tmp/nf-verify
 /tmp/nf-verify/bin/python -m pip install --upgrade pip
-/tmp/nf-verify/bin/python -m pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+/tmp/nf-verify/bin/python -m pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 cd /tmp
 /tmp/nf-verify/bin/python -c "import importlib.metadata as m, neuralpy; print(m.version('neuralpy-framework'), neuralpy.__version__, neuralpy.__file__)"
 ```
 
-Expected output includes `1.0.0 1.0.0` and a path under `site-packages`. Run
+Expected output includes `1.0.1 1.0.1` and a path under `site-packages`. Run
 the check from outside the repository so the import resolves to the installed
 package rather than the source tree. Repeat with
-`dist/neuralpy_framework-1.0.0.tar.gz` to verify the source distribution.
+`dist/neuralpy_framework-1.0.1.tar.gz` to verify the source distribution.
 
 ## Distribution notes
 

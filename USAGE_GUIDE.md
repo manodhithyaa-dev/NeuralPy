@@ -1,6 +1,6 @@
 # NeuralPy Usage Guide
 
-**Version:** 1.0.0 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 2.0.2–2.6.0) · **License:** MIT
+**Version:** 1.0.1 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 1.24.0–2.6.0 across the compatibility matrix) · **License:** MIT
 
 This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
 
@@ -75,8 +75,8 @@ The repository also ships a pre-created environment. If you use it, replace `pyt
 ```bash
 pip install .                          # wheel-style install from source
 pip install ".[dev,build]"             # pytest + build/wheel/setuptools
-python -m build                        # dist/neuralpy_framework-1.0.0-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+python -m build                        # dist/neuralpy_framework-1.0.1-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 ```
 
 | Extra | Installs | Purpose |
@@ -96,7 +96,7 @@ from neuralpy.optimizers import Adam
 from neuralpy.losses import CrossEntropy
 from neuralpy.architectures import MLP, SparseMoE
 
-print(nf.__version__)   # 1.0.0
+print(nf.__version__)   # 1.0.1
 print(len(nf.__all__))  # 249 public exports
 ```
 
@@ -211,7 +211,7 @@ for epoch in range(5):
 
 - Expected input ranks: vector models `(N, features)`; conv/pool/attention-free image models `(N, H, W, C)` (channels-last); sequence layers/attention `(N, T, E)`; embeddings take integer index arrays of any shape and append the embedding dimension.
 - Most compute layers cast non-floating inputs to `float64`. `Parameter` coerces non-floating data to `float64` and reshapes 0-D data to `(1,)`.
-- Empty batches/datasets are rejected where noted in individual APIs.
+- Empty batches/datasets are rejected where noted in individual APIs (for example `BatchNorm`, `LayerNorm`, `MoELayer`, losses, metrics and training). Layers that do not need batch statistics (`Dense`, `ReLU`, `Dropout`, `Softmax`) and `Model.predict` accept empty batches and return empty outputs.
 
 ### Errors and validation
 
@@ -262,7 +262,7 @@ State and execution:
 - `__call__(*args, training=None, **kwargs)` — invokes `forward`; passing `training` overrides and propagates the mode.
 - `train(mode=True)` / `eval()` — recursively set/return `self`; `training` property reads the module's current mode.
 - `zero_grad()` — zero gradients of all parameters.
-- `state_dict() -> dict` — name-keyed copies of all parameters and buffers (not pruning masks).
+- `state_dict() -> dict` — name-keyed views of all parameters and buffers (not pruning masks). Arrays are shared with the module (PyTorch convention); use `{k: v.copy() for k, v in state_dict().items()}` for an independent snapshot.
 - `load_state_dict(state, strict=True)` — exact-shape load; raises on missing/unexpected keys when `strict=True`; re-applies existing pruning masks to loaded weights.
 - `seed(seed)` — reseed this module's private RNG; returns `self`.
 - `rng` property — module's private `numpy.random.Generator`.
@@ -282,7 +282,7 @@ Module-level conventions:
 ModuleList(modules=None)
 ```
 
-Ordered container of child modules named `"0"`, `"1"`, ... Supports `append(module)`, `extend(modules)`, indexing/slicing, item assignment, `len()` and iteration. `forward(x)` applies modules in order, so a `ModuleList` can be called as a sequential block. `get_config()` returns a list of child configs.
+Ordered container of child modules named `"0"`, `"1"`, ... Supports `append(module)`, `extend(modules)`, indexing/slicing, item assignment, `len()` and iteration. Out-of-range integer indices raise `IndexError`; non-integer indices raise `TypeError`. `forward(x)` applies modules in order, so a `ModuleList` can be called as a sequential block. `get_config()` returns a list of child configs.
 
 ### 5.4 `Layer`
 
@@ -367,7 +367,7 @@ Delegates to `Trainer`. Key points:
 | `early_stopping` | `EarlyStopping`/`Callback` instance, `True` (auto-created on `val_loss` if validation exists else `loss`), or `None`. |
 | `clipnorm`, `clipvalue` | Global gradient-norm or per-element gradient-value clipping; must be positive. |
 | `gradient_accumulation_steps` | Accumulate gradients over this many mini-batches per optimizer step; loss is weighted by micro-batch sample counts. |
-| `restore_best_weights` | With `validation_freq=1`, restore the best validation-loss model state at the end. |
+| `restore_best_weights` | With `validation_freq=1`, restore the best validation-loss model state at the end, unless a callback changed/restored model state during `on_train_end` or an `EarlyStopping` callback owns restoration (callbacks win). |
 | `log_every`, `verbose` | Logging cadence (non-negative int or `None`) and verbosity (`0` quiet). |
 | `parallel` | A `DataParallelRunner` wrapping the **same model instance**. |
 | model state | Model must be compiled (or have default loss/optimizer auto-compiled). |
@@ -838,6 +838,7 @@ conv2d_backward(grad, cache) -> (dx, dweight, dbias)
 - `conv2d_forward` expects 4-D NHWC `x`, weight `(kh, kw, C/groups, out_channels)`, optional bias `(out_channels,)`, and returns `(out, cache)` where `cache` is opaque and passed to `conv2d_backward`. `conv2d_backward` returns gradients in the same shapes (`dbias` is `None` if no bias was used).
 - `one_hot` requires 1-D integer labels; `im2col`/`col2im` are exposed for custom convolution kernels.
 - `conv_output_size` raises `ValueError` when the effective kernel does not fit the input.
+- `softmax`/`log_softmax` propagate `NaN` across rows containing `NaN` or `+inf`; all-`-inf` rows keep the zeros / `-inf` convention. Floating-point dtype is preserved; extremely wide finite rows saturate to `0`/`-inf` without overflow warnings.
 
 ## 10. Built-in architectures
 
@@ -1170,7 +1171,7 @@ history = trainer.train(X, y=None, epochs=None, validation_data=None)
 - Each epoch: `on_epoch_begin` → shuffle batches with `self.rng` (if `shuffle`) → group micro-batches by `gradient_accumulation_steps` → zero grads → forward/loss/backward per micro-batch (weighted by sample count; uses `parallel.accumulate_gradients` when `parallel` is set) → add regularization gradients → clip (norm then value) → `optimizer.step` → batch callbacks (`logs = {"batch", "num_batches", "loss", "size"}`).
 - Validation runs every `validation_freq` epochs via `evaluate_predictions` with **default metrics for the loss** (not `model.metrics`). When `validation_freq == 1`, the best validation state is tracked. On epochs skipped by `validation_freq`, `History.record` pads missing validation keys with `NaN` (and back-fills later-appearing keys), so every list in `history.history` always has the same length as `history.epoch`. `EarlyStopping`/`ModelCheckpoint`/`BestModelCheckpoint` skip non-finite monitored values and do not act until a validation epoch has produced one. `Trainer.validation_active` records whether validation data was resolved.
 - Scheduler is stepped once per epoch **after** validation (`ReduceLROnPlateau.step(val_loss)`, others `.step()`), then `lr` and epoch `time` are logged.
-- At the end, `on_train_end` fires, then if `restore_best_weights` and a best validation state was captured (`validation_freq == 1`), it is restored. (`EarlyStopping` may also restore its own best weights during `on_train_end`.)
+- At the end, `on_train_end` fires for every callback in registration order. If any callback changes the model's parameters/buffers during `on_train_end` (restoring or mutating weights), the state left by the callbacks wins and the Trainer skips its own restore; when multiple callbacks write weights, the last one in registration order wins. An `EarlyStopping` callback with `restore_best_weights=True` and captured `best_weights` also owns restoration even when its load is a no-op. Otherwise, if `restore_best_weights` is true and a best validation state was captured (`validation_freq == 1`), the Trainer's best state is restored. Without validation (or with no captured best state) the Trainer does not restore, and callbacks still run; if an `on_train_end` callback raises, the exception propagates and no Trainer restore is attempted. A callback that wants to keep unchanged final weights can set `trainer.restore_best_weights = False` during `on_train_end`.
 - `history.best`/`history.best_epoch` reflect the best validation loss when tracked; `history.stopped_epoch` reflects early stopping when triggered.
 
 Other methods:
@@ -1220,7 +1221,7 @@ LambdaCallback(on_train_begin=None, on_epoch_begin=None, on_batch_end=None,
 | `BatchProgressCallback` | `BatchProgressCallback(print_every=50)` | Prints a progress line every `print_every` batches and at the final batch. `print_every` must be positive. |
 | `CheckpointManager` | `CheckpointManager(directory, every=1, max_to_keep=3, prefix="checkpoint")` | Creates `directory` in `on_train_begin`; every `every` epochs saves a full training checkpoint to `<directory>/<prefix>-{epoch:04d}.npz` via `trainer.save_checkpoint`; keeps only the latest `max_to_keep` files matching `<prefix>-*.npz` (the newest is always kept). |
 | `BestModelCheckpoint` | `BestModelCheckpoint(filepath, monitor="val_loss", mode="auto", min_delta=0.0)` | Saves a **full training checkpoint** to the fixed `filepath` whenever the monitored metric improves, using `trainer.save_checkpoint` (which creates parent directories). Tracks `best`, `best_epoch`, `best_path`; supports checkpoint state. Raises `ValueError` if monitor is missing. |
-| `EarlyStopping` | `EarlyStopping(monitor="val_loss", patience=10, min_delta=0.0, mode="auto", restore_best_weights=True, baseline=None, verbose=0)` | Monitors history key every epoch. Mode `"auto"` picks `min` for names containing `loss`/`error`/`mse`/`mae`, otherwise `max`. Stops when `wait >= patience` non-improving epochs have elapsed (so `patience=0` stops on the first non-improving epoch); restores the best captured state dict in `on_train_end` when `restore_best_weights=True`. With `baseline`, the first epoch must beat the baseline to count as an improvement. Missing monitor raises `ValueError`. `get_checkpoint_state`/`set_checkpoint_state` persist scalars (`best`, `best_epoch`, `wait`, `stopped_epoch`); best weights are re-captured after resume. |
+| `EarlyStopping` | `EarlyStopping(monitor="val_loss", patience=10, min_delta=0.0, mode="auto", restore_best_weights=True, baseline=None, verbose=0)` | Monitors history key every epoch. Mode `"auto"` picks `min` for names containing `loss`/`error`/`mse`/`mae`, otherwise `max`. Stops when `wait >= patience` non-improving epochs have elapsed (so `patience=0` stops on the first non-improving epoch); restores the best captured state dict in `on_train_end` when `restore_best_weights=True` (its restoration takes precedence over the Trainer's `restore_best_weights`; see the `on_train_end` precedence rule in §12.1). With `baseline`, the first epoch must beat the baseline to count as an improvement. Missing monitor raises `ValueError`. `get_checkpoint_state`/`set_checkpoint_state` persist scalars (`best`, `best_epoch`, `wait`, `stopped_epoch`); best weights are re-captured after resume. |
 
 Improvement rule (`metric_improved`): with `min_delta`, a value improves if `current < best - min_delta` (mode `min`) or `current > best + min_delta` (mode `max`); the first finite value is always an improvement (subject to baseline for `EarlyStopping`).
 
@@ -1279,7 +1280,7 @@ All schedulers subclass `LRScheduler(optimizer)` and are stepped once per epoch 
 Common API:
 
 - `get_lr() -> float`, `get_last_lr() -> float` (current optimizer lr), `step(metric=None) -> float`.
-- `state_dict()` / `load_state_dict(state)` — save/restore scalar schedule state (including `base_lr` and `last_epoch`); `load_state_dict` validates the scheduler class name and restores matching attributes.
+- `state_dict()` / `load_state_dict(state)` — save/restore scalar schedule state (including `base_lr` and `last_epoch`); `load_state_dict` validates the scheduler class name and restores matching attributes. It does not immediately overwrite `optimizer.lr`; the next `step()` applies the restored schedule (full training checkpoints restore `optimizer.lr` separately).
 
 | Scheduler | Constructor | Rule (after `step`) |
 | --- | --- | --- |
@@ -1311,7 +1312,7 @@ Metric classes (callable as `metric(y_true, y_pred, loss_fn=None) -> float`):
 | --- | --- | --- |
 | `Metric` | `"metric"` | Base class; raises `NotImplementedError`. |
 | `Accuracy` | `"accuracy"` | `accuracy_score` on labels or 2-D logits. |
-| `BinaryAccuracy(threshold=0.5)` | `"binary_accuracy"` | Thresholds predictions (`>= threshold`) after aligning `(N,1)` with `(N,)`. If `loss_fn` is a `BinaryCrossEntropy` instance, applies sigmoid to logits first. |
+| `BinaryAccuracy(threshold=0.5)` | `"binary_accuracy"` | `threshold` must be a finite real number in `[0, 1]` (`TypeError` for non-numeric values, `ValueError` out of range/non-finite). Thresholds predictions (`>= threshold`) after aligning `(N,1)` with `(N,)`. If `loss_fn` is a `BinaryCrossEntropy` instance, applies sigmoid to logits first. |
 | `MeanSquaredError` | `"mse"` | Mean squared error with `(N,1)`/`(N,)` alignment. |
 | `MeanAbsoluteError` | `"mae"` | Mean absolute error with alignment. |
 | `R2Score` | `"r2"` | `1 - SS_res/SS_tot`; returns `1.0` if both zero, else `0.0` when total variance is zero. |

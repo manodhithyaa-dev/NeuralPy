@@ -1,19 +1,23 @@
 # Testing Guide
 
-NeuralPy 1.0.0 uses **pytest** only. The suite lives in `tests/` and the
+NeuralPy 1.0.1 uses **pytest** only. The suite lives in `tests/` and the
 reference run in this checkout is:
 
 ```bash
 .venv/bin/python -m pytest -q
-# 792 passed in ~6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
+# 830 passed in ~6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
 ```
 
 `pyproject.toml` sets `testpaths = ["tests"]`, `addopts = "-ra"` and
 `filterwarnings = ["error::DeprecationWarning"]`. Deprecation warnings are
 errors, so tests must avoid deprecated NumPy APIs. There is no configured
 coverage tool, linter or type checker in this repository; GitHub Actions CI
-(`.github/workflows/ci.yml`) runs compileall, the full test suite and all
-examples on Python 3.9–3.14, then builds and installs the wheel and sdist.
+(`.github/workflows/ci.yml`) runs compileall, a representative compatibility
+smoke (imports, training/inference, serialization/checkpoint round-trip,
+numerical edge cases and public API exports), the full test suite and all
+examples across 9 Python 3.9–3.14 / minimum-and-latest NumPy combinations,
+then builds and functionally smoke-tests the wheel and sdist in clean
+environments.
 
 ## Test files
 
@@ -43,8 +47,9 @@ work without an editable install) and provides:
 | `test_audit_regressions.py` | Independent audit contract tests grouped in `TestAudit*` classes (for example optimizer/checkpoint atomicity, shared-parameter handling, pooling, MoE validation, pruning atomicity). |
 | `test_remediation_regressions.py` | Focused tests for nine remediation defects (`BUG-001` … `BUG-009`), including RNG isolation, serialization, gradient-check ReLU kinks and summary counts. |
 | `test_integration_remediation.py` | Cross-component and robustness tests: MoE+dropout+seed reproducibility, validation frequency+callbacks, serialization, concurrency/thread safety, process-pool behavior, numerical edge cases. |
+| `test_final_remediation.py` | Final F-01/F-04/F-05–F-08 matrices: softmax/log-softmax dtype, extreme values, NaN/Inf propagation; callback/early-stopping restoration precedence; scheduler load, empty batches, live state views and config reinitialization. |
 
-The three regression/integration modules are part of the 792-test total and
+The four regression/integration modules are part of the 830-test total and
 should be run when touching core behavior, RNG, serialization, optimizers or
 parallel paths.
 

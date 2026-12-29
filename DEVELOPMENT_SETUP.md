@@ -11,13 +11,16 @@ version below is grounded in `pyproject.toml`, `MANIFEST.in`, the prepared
 | Python | 3.14.4 (`.venv/bin/python`) |
 | NumPy | 2.5.5 |
 | pytest | 9.2.0 |
-| NeuralPy | 1.0.0, installed editable from this checkout |
+| NeuralPy | 1.0.1, installed editable from this checkout |
 
 `pyproject.toml` declares `requires-python = ">=3.9"`, classifiers for Python
 3.9–3.14, and the single runtime dependency `numpy>=1.24`. CI in
-`.github/workflows/ci.yml` runs the suite and examples on Python 3.9–3.14.
-Python 3.9 is pinned to `ubuntu-22.04` because Ubuntu 26.04 no longer provides
-Python 3.9 through `setup-python`; Python 3.10–3.14 use `ubuntu-latest`.
+`.github/workflows/ci.yml` runs the suite, examples and compatibility smoke
+checks across 9 Python/NumPy combinations: Python 3.9–3.11 with the minimum
+NumPy 1.24.0 and with the latest compatible NumPy, plus Python 3.12–3.14 with
+the latest compatible NumPy. Python 3.9 is pinned to `ubuntu-22.04` because
+Ubuntu 26.04 no longer provides Python 3.9 through `setup-python`; Python
+3.10–3.14 use `ubuntu-latest`.
 
 ## Using the existing `.venv`
 
@@ -26,11 +29,11 @@ From the repository root:
 ```bash
 .venv/bin/python --version
 .venv/bin/python -c "import numpy, pytest, neuralpy; print(numpy.__version__, pytest.__version__, neuralpy.__version__)"
-.venv/bin/python -m pip show neuralpy     # editable project location
-.venv/bin/python -m pytest -q               # 792 passed in ~6 s
+.venv/bin/python -m pip show neuralpy-framework  # editable project location
+.venv/bin/python -m pytest -q                    # 830 passed in ~6 s
 ```
 
-The documented reference result is **792 passed** (about 6 seconds on the
+The documented reference result is **830 passed** (about 6 seconds on the
 development machine). Because the package is installed editable, source edits
 take effect immediately without reinstalling.
 
@@ -145,7 +148,7 @@ sdist. The wheel likewise contains only the `neuralpy/` package, `py.typed`,
 license and metadata. `docs/PACKAGING_AND_DISTRIBUTION.md` documents the exact
 contents.
 
-`tests/test_packaging.py` verifies the version (`1.0.0`), `py.typed`, public
+`tests/test_packaging.py` verifies the version (`1.0.1`), `py.typed`, public
 exports, registries, `pyproject.toml` metadata (distribution name
 `neuralpy-framework`, import package `neuralpy`), required docs, example and
 benchmark syntax, and the untouched legacy Iris fixtures. Run it after changing
@@ -157,8 +160,8 @@ metadata, exports or docs.
 .venv/bin/python -m pip install ".[build]"
 .venv/bin/python -m build
 .venv/bin/python -m twine check dist/*
-# -> dist/neuralpy_framework-1.0.0-py3-none-any.whl
-# -> dist/neuralpy_framework-1.0.0.tar.gz
+# -> dist/neuralpy_framework-1.0.1-py3-none-any.whl
+# -> dist/neuralpy_framework-1.0.1.tar.gz
 ```
 
 This is optional for normal contributions. The wheel is pure Python
@@ -166,7 +169,7 @@ This is optional for normal contributions. The wheel is pure Python
 
 ## First contribution checklist
 
-- [ ] `.venv/bin/python -m pytest -q` passes (792 tests at v1.0.0).
+- [ ] `.venv/bin/python -m pytest -q` passes (830 tests at v1.0.1).
 - [ ] Read [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) and
       [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
 - [ ] For extensions follow

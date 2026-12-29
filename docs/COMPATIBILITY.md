@@ -1,7 +1,7 @@
 # Compatibility
 
 This document records the supported and verified environments, packaging
-details and serialization/API compatibility of NeuralPy 1.0.0. It is grounded
+details and serialization/API compatibility of NeuralPy 1.0.1. It is grounded
 in `pyproject.toml`, `neuralpy/core/serialization.py`, and the release
 verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 
@@ -9,7 +9,52 @@ verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 
 * `requires-python = ">=3.9"` (`pyproject.toml`).
 * Classifiers declare support for Python 3.9 through 3.14.
-* The full 792-test suite and all 8 examples were executed successfully on:
+* Runtime dependency: `numpy>=1.24` — the only required runtime dependency.
+* NeuralPy does not use NumPy's legacy global random state; it uses
+  `numpy.random.Generator` and `numpy.random.SeedSequence`.
+
+### Prepared 1.0.1 local verification matrix
+
+The final-review matrix ran locally in Docker containers (`python:3.9-slim`
+through `python:3.14-slim`, Linux x86_64) with the same steps as the CI test
+job: compileall, the full pytest suite, all 8 examples, and the compatibility
+smoke (import/version, Dense forward/train/predict, serialization/checkpoint
+round-trips, MoE, numerical edge cases and public API exports). It installed
+the checkout with `pip install -e ".[dev,build]"` after pinning NumPy as
+listed. Remote GitHub Actions has not executed this workflow yet.
+
+| Python | NumPy constraint | Resolved NumPy | Result |
+| --- | --- | --- | --- |
+| 3.9.25 | `numpy==1.24.0` (minimum) | 1.24.0 | 830 passed; 8/8 examples; smoke OK |
+| 3.9.25 | latest compatible (`numpy`) | 2.0.2 | 830 passed; 8/8 examples; smoke OK |
+| 3.10.22 | `numpy==1.24.0` (minimum) | 1.24.0 | 830 passed; 8/8 examples; smoke OK |
+| 3.10.22 | latest compatible (`numpy`) | 2.2.6 | 830 passed; 8/8 examples; smoke OK |
+| 3.11.18 | `numpy==1.24.0` (minimum) | 1.24.0 | 830 passed; 8/8 examples; smoke OK |
+| 3.11.18 | latest compatible (`numpy`) | 2.4.6 | 830 passed; 8/8 examples; smoke OK |
+| 3.12.16 | latest compatible (`numpy`) | 2.6.0 | 830 passed; 8/8 examples; smoke OK |
+| 3.13.18 | latest compatible (`numpy`) | 2.6.0 | 830 passed; 8/8 examples; smoke OK |
+| 3.14.11 | latest compatible (`numpy`) | 2.6.0 | 830 passed; 8/8 examples; smoke OK |
+
+Local `.venv` (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0): **830 passed**, all 8
+examples passed.
+
+**Excluded combinations and rationale:**
+
+* `numpy==1.24.0` on Python 3.12–3.14 is excluded because NumPy 1.24.x
+  supports Python 3.8–3.11 only and publishes no wheels for Python 3.12+
+  (Python 3.12–3.14 therefore run the latest compatible NumPy release). This
+  matches the CI matrix and avoids pretending an unsupported combination ran.
+* On Python 3.9 and 3.10, "latest compatible" resolves to NumPy 2.0.2 and
+  2.2.6 respectively because newer NumPy releases declare a higher
+  `Requires-Python`. These are the newest versions pip can install there.
+* Intermediate NumPy releases (for example 1.25–1.26, 2.1, 2.3 and 2.5) are
+  not individually pinned in CI; the matrix covers the declared minimum and the
+  latest compatible release for each interpreter.
+
+### Historical v1.0.0 verification matrix
+
+The `v1.0.0` release verification ran the full 792-test suite and all 8
+examples successfully on:
 
 | Python | NumPy | Result |
 | --- | --- | --- |
@@ -19,19 +64,11 @@ verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 | 3.12.16 | 2.6.0 | 792 passed; 8/8 examples passed |
 | 3.13.18 | 2.6.0 | 792 passed; 8/8 examples passed |
 | 3.14.11 | 2.6.0 | 792 passed; 8/8 examples passed |
-| 3.14.4 (local `.venv`) | 2.5.5 | 792 passed; 8/8 examples passed |
+| 3.14.4 (local `.venv`, v1.0.0) | 2.5.5 | 792 passed; 8/8 examples passed |
 
-The Docker matrix runs used `pip install -e ".[dev,build]"` with normal
-dependency resolution. CI (`.github/workflows/ci.yml`) runs the same test
-matrix and examples, with Python 3.9 pinned to `ubuntu-22.04` and Python
-3.10–3.14 on `ubuntu-latest`.
-
-* Runtime dependency: `numpy>=1.24` — the only required runtime dependency.
-* NumPy versions observed in the verification matrix ranged from 2.0.2
-  (oldest Python 3.9-resolvable release used) to 2.6.0. The declared lower
-  bound `1.24` was not independently executed in this environment.
-* NeuralPy does not use NumPy's legacy global random state; it uses
-  `numpy.random.Generator` and `numpy.random.SeedSequence`.
+CI (`.github/workflows/ci.yml`) keeps Python 3.9 pinned to `ubuntu-22.04`
+(where `setup-python` still provides 3.9) and Python 3.10–3.14 on
+`ubuntu-latest`.
 
 ## Platform and packaging
 
@@ -40,14 +77,15 @@ matrix and examples, with Python 3.9 pinned to `ubuntu-22.04` and Python
 * Build backend: `setuptools>=77.0`; package discovery matches `neuralpy*`;
   `neuralpy/py.typed` is included (PEP 561 marker).
 * Distribution name `neuralpy-framework`, import package `neuralpy`, version
-  `1.0.0`, MIT license.
+  `1.0.1`, MIT license (historical `1.0.0` artifacts remain valid).
 * Project URLs: <https://github.com/manodhithyaa-dev/NeuralPy>.
 * **PyPI availability (checked 2026-12-29 via the official JSON API):**
   `neuralpy` is occupied by an unrelated package (`neuralpy` 1.3.0, author
   Jonathan N. Lee). The available names `neuralpy-framework`, `neuralpy-ml` and
   `neuralpy-engine` all returned HTTP 404 on PyPI and TestPyPI. The approved
-  release distribution name is **`neuralpy-framework`**; nothing has been
-  uploaded yet.
+  release distribution name is **`neuralpy-framework`**; at name-selection time
+  nothing had been uploaded yet (the historical `1.0.0` release was later
+  published to TestPyPI; production PyPI remains untouched).
 * Optional extras: `dev` (`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11)
   and `build` (`build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0`).
 * **Import name:** `neuralpy` (renamed from the pre-release `numpyforge`
@@ -97,16 +135,15 @@ matrix and examples, with Python 3.9 pinned to `ubuntu-22.04` and Python
 
 | Item | Status |
 | --- | --- |
-| Python 3.9–3.14 runtime (matrix above) | Verified |
-| NumPy 2.0.2–2.6.0 (matrix above) | Verified |
-| NumPy 1.24–1.99 declared lower bound | Not independently verified |
+| Python 3.9–3.14 runtime (1.0.1 local matrix) | Verified locally; remote GitHub Actions pending |
+| NumPy 1.24.0–2.6.0 (1.0.1 matrix above) | Verified locally; intermediate releases not individually pinned |
 | `.npz` save/load and legacy NumPyForge metadata | Verified |
 | Legacy Iris fixture load (`load_model_weights`) | Verified |
-| Wheel build (`neuralpy_framework-1.0.0-py3-none-any.whl`) | Verified |
-| Sdist build (`neuralpy_framework-1.0.0.tar.gz`) | Verified |
+| Wheel build (`neuralpy_framework-1.0.1-py3-none-any.whl`) | Verified locally; not published |
+| Sdist build (`neuralpy_framework-1.0.1.tar.gz`) | Verified locally; not published |
 | `twine check` on wheel and sdist | Passed |
-| Clean-venv wheel install and smoke test | Passed |
-| Clean-venv sdist install and smoke test | Passed |
+| Clean-venv wheel install and functional smoke test | Passed locally (1.0.1); not published |
+| Clean-venv sdist install and functional smoke test | Passed locally (1.0.1); not published |
 | TestPyPI publication (`neuralpy-framework` 1.0.0) | Verified on 2026-12-29; clean pip install and functional checks passed |
 | Production PyPI publication | Not performed; waiting at the protected `pypi` approval gate |
 

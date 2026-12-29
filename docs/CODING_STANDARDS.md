@@ -1,6 +1,6 @@
 # Coding Standards
 
-These conventions are derived from the existing NeuralPy 1.0.0 source and
+These conventions are derived from the existing NeuralPy 1.0.1 source and
 test suite. They are intentionally practical: match the surrounding code, keep
 numerical behavior verifiable, and preserve the public API and legacy
 compatibility contracts.

@@ -15,7 +15,7 @@ Companion documents: [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md)
 | --- | --- |
 | PyPI distribution name | `neuralpy-framework` |
 | Python import name | `neuralpy` |
-| Current version | `1.0.0` |
+| Current version | `1.0.1` |
 | Release tag format | `vMAJOR.MINOR.PATCH` (for example `v1.0.0`) |
 | Release workflow | `.github/workflows/release.yml` |
 | TestPyPI environment | `testpypi` |
@@ -95,7 +95,7 @@ pending publisher becomes a normal publisher after the first successful upload.
 - Confirm the repository has both environments and `pypi` has required
   reviewers and tag restrictions.
 - Confirm the tag's commit is the reviewed commit and `pyproject.toml` /
-  `neuralpy/__init__.py` both contain `1.0.0`.
+  `neuralpy/__init__.py` both contain the current version (`1.0.1`).
 - Confirm no API tokens are stored in repository secrets or files.
 - Confirm the exact commit is on `origin/main` if that is your release policy.
 
@@ -136,12 +136,17 @@ python -m twine check dist/*
 
 Expected artifacts:
 
-- `dist/neuralpy_framework-1.0.0-py3-none-any.whl`
-- `dist/neuralpy_framework-1.0.0.tar.gz`
+- `dist/neuralpy_framework-1.0.1-py3-none-any.whl`
+- `dist/neuralpy_framework-1.0.1.tar.gz`
 
 `dist/` is ignored by Git and must not be committed.
 
-## 4. First TestPyPI release — exact steps
+## 4. First TestPyPI release — exact steps (historical `v1.0.0` record)
+
+> The commands below record the completed `v1.0.0` TestPyPI release and the
+> still-pending production approval. The prepared `1.0.1` version has **not**
+> been tagged or published; when releasing it, use the same steps with
+> `v1.0.1` and `neuralpy-framework==1.0.1` instead of the historical pins.
 
 Do not run these commands until the manual configuration in section 1 is in
 place and the release commit is reviewed. They create and push the first

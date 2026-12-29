@@ -7,6 +7,61 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 The current version is declared in [`pyproject.toml`](pyproject.toml) and exposed
 as `neuralpy.__version__`.
 
+## [1.0.1] — 2026-12-29 (prepared; not yet tagged or published)
+
+Patch release containing the final remediation pass after the historical
+`v1.0.0` tag. The `[1.0.0]` entry below is retained as the historical release
+record; no existing 1.0.0 artifact or tag was modified.
+
+### Fixed
+
+- **F-01 — softmax/log-softmax non-finite and extreme-value consistency.**
+  Rows containing `NaN` or `+inf` now propagate `NaN` across the whole row in
+  both helpers and the `Softmax` layer, while all-`-inf` rows keep the
+  zero/`-inf` convention. Extremely wide finite rows (for example `float32`
+  `[[3e38, -3e38, 0]]` or the `float64` equivalent) no longer emit an overflow
+  `RuntimeWarning`; shifted values saturate to `-inf` (probability `0`).
+  Floating-point output dtypes are documented accurately: the
+  `softmax`/`log_softmax` helpers preserve floating input dtype, while
+  parameterised layers promote to `float64`.
+- **F-02 — `BinaryAccuracy` threshold validation.** `threshold` must be a
+  finite real number in `[0, 1]`; booleans/strings and out-of-range or
+  non-finite values raise `TypeError`/`ValueError` consistently.
+- **F-03 — `ModuleList` index validation.** Non-integer indices raise
+  `TypeError` and out-of-range positive/negative integers raise `IndexError`
+  instead of leaking key/type errors from the internal mapping.
+- **F-04 — deterministic end-of-training restoration precedence.** `on_train_end`
+  callbacks run in registration order. If any callback changes model weights
+  or buffers during `on_train_end` (including custom restoration or mutation),
+  the state left by callbacks wins and the Trainer skips its own
+  `restore_best_weights` restore. The last callback that writes weights wins;
+  an `EarlyStopping` owner with captured best weights still takes precedence,
+  preserving its `min_delta`-aware best. The contract is unchanged for no
+  validation/no best state, explicit callback opt-out, and exceptions.
+
+### Changed
+
+- **F-05–F-08 contract documentation and lock-in tests.** Clarified and
+  re-verified the existing contracts for scheduler `load_state_dict` (deferred
+  `optimizer.lr` push until the next `step()`), empty-batch handling across
+  layers/losses/training, live `state_dict()` views (copy for snapshots), and
+  `from_config()` structural round-tripping with fresh parameter
+  initialization.
+
+### Added
+
+- [`tests/test_final_remediation.py`](tests/test_final_remediation.py) with
+  matrices for F-01 numerical/dtype/NaN-Inf behavior, F-04 callback and
+  early-stopping restoration precedence, and F-05–F-08 retained contracts.
+- Clarified restoration precedence, numerical-stability and dtype behavior in
+  `README.md`, `USAGE_GUIDE.md`, `docs/TRAINING_GUIDE.md`,
+  `docs/NUMERICAL_STABILITY.md`, `docs/ACTIVATIONS.md` and
+  `docs/KNOWN_LIMITATIONS.md`.
+- Extended CI with an explicit Python 3.9–3.14 / minimum-and-latest NumPy
+  compatibility matrix, representative training/inference, serialization,
+  checkpoint, numerical edge-case and public-API smoke checks, and functional
+  clean-wheel/clean-sdist smoke checks.
+
 ## [1.0.0] — unreleased
 
 The first release of NeuralPy, a lightweight, modular neural-network framework

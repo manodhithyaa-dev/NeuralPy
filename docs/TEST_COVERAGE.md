@@ -7,14 +7,18 @@ files under `audit/evidence/`.
 
 ## The suite
 
-* Tests live in `tests/` (16 files: 15 test modules plus `conftest.py`).
+* Tests live in `tests/` (17 files: 16 test modules plus `conftest.py`).
 * Baseline before the audit's regression additions: **487 passed**; after the
   audit's regression tests were added: **720 passed**
   (`audit/BUG_AUDIT_REPORT.md`). The current working tree runs
-  **792 passed** (`python -m pytest -q`, Python 3.14.4 / NumPy 2.5.5),
-  reflecting the remediation regression/integration suites and five
-  rebranding/legacy-format checks in `tests/test_rebranding.py`. The same 792
-  tests pass on Python 3.9–3.14 in the verification matrix.
+  **792 passed** at the time of the `v1.0.0` verification matrix
+  (`python -m pytest -q`, Python 3.14.4 / NumPy 2.5.5), reflecting the
+  remediation regression/integration suites and five rebranding/legacy-format
+  checks in `tests/test_rebranding.py`. The current final-review tree runs
+  **830 passed** locally (including 38 tests in `tests/test_final_remediation.py`).
+  The same 830-test suite and all 8 examples also passed locally across the
+  9-combination Python 3.9–3.14 / NumPy 1.24.0–2.6.0 matrix; the 792-test
+  figure is retained as the historical v1.0.0 result.
 * `pytest` configuration: `testpaths = ["tests"]`,
   `filterwarnings = ["error::DeprecationWarning"]` (`pyproject.toml`).
 
@@ -30,7 +34,8 @@ files under `audit/evidence/`.
 * Serialization round-trips — `audit/evidence/serialization_verification.txt`.
 * Regression tests added during remediation:
   `tests/test_audit_regressions.py`, `tests/test_remediation_regressions.py`,
-  `tests/test_integration_remediation.py`.
+  `tests/test_integration_remediation.py` and
+  `tests/test_final_remediation.py` (F-01/F-04/F-05–F-08 final remediation).
 
 ## Gaps recorded by the audit
 
@@ -65,18 +70,24 @@ From `audit/TEST_COVERAGE_GAPS.md`:
 * No property-based tests (e.g. Hypothesis) anywhere.
 * No independent nested-loop reference for `conv2d` / `AvgPool2D` / `MaxPool2D`
   (finite differences were used instead).
-* Untested edge cases: empty batches, single-sample `BatchNorm`,
-  non-contiguous / Fortran-order inputs, `float32` promotion, extreme logits
-  (`±1e6`), NaN propagation, integer inputs to `Dense`/`MLP`.
+* Untested edge cases recorded by the original audit: empty batches,
+  single-sample `BatchNorm`, non-contiguous / Fortran-order inputs, `float32`
+  promotion, extreme logits (`±1e6`), NaN propagation, integer inputs to
+  `Dense`/`MLP`. Final remediation now covers empty-batch contracts, actual
+  `float32` dtype behavior, extreme logits and NaN/Inf propagation in
+  `tests/test_final_remediation.py`.
 
 ## Environment verification and remaining gaps
 
-* Python 3.9–3.14 runtime behaviour is verified: all 792 tests and all 8
-  examples passed across the matrix (NumPy 2.0.2–2.6.0).
-* The wheel and minimal sdist were built, passed `twine check`, and installed
-  successfully in clean virtual environments.
-* The declared lower NumPy bound `numpy>=1.24` was not independently exercised
-  (the oldest version resolved in the matrix was 2.0.2 on Python 3.9).
+* Python 3.9–3.14 runtime behaviour is verified locally for 1.0.1: all 830 tests,
+  all 8 examples and the compatibility smoke passed across the 9-combination
+  matrix (NumPy 1.24.0–2.6.0; minimum NumPy exercised on Python 3.9–3.11 where
+  NumPy 1.24.x is supported). Remote GitHub Actions results are pending.
+* The 1.0.1 wheel and minimal sdist were rebuilt, passed `twine check`, and
+  installed successfully in clean virtual environments with functional smoke
+  checks; the historical v1.0.0 artifacts remain unchanged.
+* Intermediate NumPy releases between the pinned 1.24.0 floor and each
+  interpreter's latest compatible release are not individually tested.
 
 ## See also
 

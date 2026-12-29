@@ -148,6 +148,27 @@ These were fixed in the 1.0.0 remediation session (see the
   `0` optimizer bytes; Adam reports 2, AdamW/AMSGrad 3, RMSProp 1–3). Pass an
   explicit integer to override.
 
+### Behaviour changes in the prepared 1.0.1 patch
+
+These changes were made in the final remediation pass and are documented in
+the [CHANGELOG](../CHANGELOG.md); `v1.0.0` artifacts are unchanged.
+
+- **`softmax`/`log_softmax` with non-finite values.** A row containing `NaN`
+  or `+inf` now returns all `NaN` from both helpers (and the `Softmax` layer)
+  instead of leaving `NaN` only at the offending entry. All-`-inf` rows still
+  return zeros / `-inf`. Extremely wide finite rows saturate probabilities to
+  `0`/`-inf` without an overflow `RuntimeWarning`.
+- **`BinaryAccuracy(threshold=...)` is stricter.** Non-numeric, boolean,
+  out-of-range or non-finite thresholds raise `TypeError`/`ValueError` at
+  construction.
+- **`ModuleList` indexing is stricter.** Non-integer indices raise `TypeError`
+  and out-of-range integers raise `IndexError` consistently.
+- **End-of-training restore precedence.** Weight/buffer changes made by any
+  callback during `on_train_end` (custom restoration or mutation) now take
+  precedence over the Trainer's `restore_best_weights` restore; callbacks run
+  in registration order and the last writer wins. `EarlyStopping` restoration
+  ownership and its `min_delta`-aware best state are preserved.
+
 ## 7. Other differences worth knowing
 
 - **Gradients accumulate.** `backward` adds into `Parameter.grad`; call

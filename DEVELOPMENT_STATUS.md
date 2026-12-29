@@ -1,12 +1,13 @@
 # NeuralPy Development Status
 
-**Status:** Phase 13 complete, with 1.0.0 PyPI release preparation complete.
-**Version:** 1.0.0
+**Status:** Phase 13 complete; `v1.0.0` TestPyPI release recorded; final remediation for prepared `1.0.1` complete.
+**Version:** 1.0.1 (prepared; not yet tagged or published)
 **Last verified:** 2026-12-29
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
-Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1.
+Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1;
+local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 
-> **Release-preparation update (2026-12-29):** the current distribution name is
+> **v1.0.0 release-preparation update (2026-12-29, historical):** the distribution name is
 > `neuralpy-framework` (import package remains `neuralpy`), the full **792-test**
 > suite and all 8 examples pass on **Python 3.9–3.14**, the sdist is minimal
 > (no tests/docs/examples/benchmarks/audit/legacy), and the wheel/sdist pass
@@ -20,6 +21,23 @@ Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1.
 > [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and
 > [audit/PYPI_RELEASE_READINESS_REPORT.md](audit/PYPI_RELEASE_READINESS_REPORT.md).
 > Sections below are the historical Phase 13 development log unless noted.
+
+> **Final remediation update (2026-12-29, prepared 1.0.1):** closed the
+> remaining F-01 edge cases (`softmax`/`log_softmax` NaN/`+inf` propagation and
+> overflow-warning suppression for extreme finite rows), added F-04 deterministic
+> callback/early-stopping restoration precedence (including buffer-only state
+> changes), and re-verified the retained F-05–F-08 contracts. Added
+> `tests/test_final_remediation.py` (38 tests); the full suite is **830 passed**
+> locally and all 8 examples pass. The same 830-test suite, 8 examples and
+> compatibility smoke passed locally in all 9 Python 3.9–3.14 / NumPy 1.24.0–2.6.0
+> matrix combinations; CI now configures the same matrix. Current metadata
+> (`pyproject.toml` and `neuralpy.__version__`) is `1.0.1` with release notes in
+> [CHANGELOG.md](CHANGELOG.md); the historical `v1.0.0` tag, TestPyPI 1.0.0
+> release facts, audit reports and benchmark results were preserved unchanged.
+> Local `1.0.1` wheel/sdist build, `twine check`, and clean-venv wheel/sdist
+> install smoke tests passed and are recorded in the workspace final-review
+> reports; nothing was published or tagged in this pass. Sections below remain
+> the historical Phase 13 development log unless noted.
 
 ## Completed work
 

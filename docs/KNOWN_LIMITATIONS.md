@@ -9,8 +9,11 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 * **No autograd.** Backward passes are written by hand per module; there is no
   automatic differentiation engine (`docs/architecture.md`).
 * **No GPU.** NeuralPy runs on the CPU only.
-* **No mixed precision.** Computations use `float64`; `float32` inputs are
-  promoted.
+* **No mixed precision.** Parameters are stored as `float64` and `sigmoid`
+  computes in at least `float64`, so parameterised layers promote `float32`
+  activations to `float64`. Parameter-free transforms such as `ReLU`, `Tanh`,
+  `softmax` and `log_softmax` preserve the input floating dtype; non-floating
+  inputs are cast to `float64`.
 * **No capacity / token dropping in MoE.** There is no `capacity` or
   `drop_tokens` handling anywhere under `neuralpy/moe`.
 * **MoE saves compute, not storage.** Sparse dispatch skips inactive experts
@@ -52,13 +55,18 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 
 ## Environment
 
-* **Python 3.9–3.14 was runtime-tested** with the full 792-test suite and all
-  8 examples across that matrix; see [COMPATIBILITY.md](COMPATIBILITY.md) for
-  exact interpreter and NumPy versions.
-* **NumPy 2.0.2–2.6.0 was exercised** by the matrix. The declared dependency is
-  `numpy>=1.24`; the older `1.24`–`1.99` range was not independently verified.
-* **Wheel/sdist builds and clean installs were verified** (`python -m build`,
-  `twine check`, clean-venv wheel and sdist installs); see
+* **Python 3.9–3.14 was runtime-tested** at `v1.0.0` with the full 792-test
+  suite and all 8 examples; the prepared `1.0.1` tree (830 tests), all 8
+  examples and the compatibility smoke passed locally across the 9-combination
+  matrix. See [COMPATIBILITY.md](COMPATIBILITY.md) for exact interpreter and
+  NumPy versions. Remote GitHub Actions results have not been collected here.
+* **NumPy 1.24.0–2.6.0 was exercised** across the 1.0.1 matrix. The declared
+  dependency is `numpy>=1.24`; NumPy 1.24.0 was tested on Python 3.9–3.11 where
+  NumPy 1.24.x is supported, and intermediate releases are not individually
+  pinned.
+* **Wheel/sdist builds and clean installs were verified** for `v1.0.0` and
+  locally for the prepared `1.0.1` artifacts (`python -m build`, `twine check`,
+  clean-venv wheel and sdist functional smoke installs); see
   [PACKAGING_AND_DISTRIBUTION.md](PACKAGING_AND_DISTRIBUTION.md).
 
 ## Serialization

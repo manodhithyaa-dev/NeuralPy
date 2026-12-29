@@ -38,7 +38,7 @@ you can use it directly:
 
 ```bash
 .venv/bin/python -c "import neuralpy; print(neuralpy.__version__)"
-# 1.0.0
+# 1.0.1
 ```
 
 ### From PyPI (after the first release)
@@ -54,7 +54,7 @@ The distribution name is `neuralpy-framework`; the import name remains
 
 ```bash
 python -m build
-pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 ```
 
 The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
@@ -66,7 +66,7 @@ The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
 import numpy as np
 import neuralpy as nf
 
-print(nf.__version__)   # 1.0.0
+print(nf.__version__)   # 1.0.1
 print(len(nf.__all__))  # 249 public names
 ```
 

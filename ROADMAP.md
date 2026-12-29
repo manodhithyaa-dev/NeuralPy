@@ -1,14 +1,15 @@
 # NeuralPy Roadmap
 
-**Current version:** 1.0.0 (see [`pyproject.toml`](pyproject.toml)).
+**Current version:** 1.0.1 (prepared, not yet tagged or published; see [`pyproject.toml`](pyproject.toml)).
 **Status:** Phase 13 complete — implemented, tested, benchmarked, documented and
 packaged. The items below are future enhancements, not unfinished core features.
 
 This roadmap is grounded in the "Remaining work / possible future improvements"
 section of [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) and the known
 limitations listed in the [README](README.md#known-limitations). Nothing here is
-a commitment to a version number or date; version `1.0.0` is the only released
-version and is recorded in the [CHANGELOG](CHANGELOG.md).
+a commitment to a version number or date; `v1.0.0` is the only tagged and
+TestPyPI-published version, and both `1.0.0` and the prepared `1.0.1` release notes
+are recorded in the [CHANGELOG](CHANGELOG.md).
 
 ## Guiding principles
 
@@ -22,7 +23,7 @@ version and is recorded in the [CHANGELOG](CHANGELOG.md).
 ## Completed for the 1.0.0 release preparation
 
 - **Cross-version CI matrix.** `.github/workflows/ci.yml` runs byte-compilation,
-  the full 792-test suite and all 8 examples on Python 3.9–3.14. Python 3.9 is
+  the full test suite and all 8 examples on Python 3.9–3.14. Python 3.9 is
   pinned to `ubuntu-22.04` (which provides a compatible Python 3.9 toolchain),
   while 3.10–3.14 run on `ubuntu-latest`.
 - **Packaging checks in CI and locally.** The package builds as distribution
@@ -39,9 +40,10 @@ version and is recorded in the [CHANGELOG](CHANGELOG.md).
 - **Larger end-to-end validation.** Train on real datasets (for example an
   MNIST-like set, or Iris via `legacy/main.py` when network access is
   available) and publish accuracy/loss curves beyond the current smoke tests.
-- **Broader dependency testing.** The test matrix exercised NumPy 2.0.2–2.6.0;
-  the declared lower bound `numpy>=1.24` can be covered with additional
-  compatibility jobs.
+- **Broader dependency testing.** The 1.0.1 local matrix exercises the declared
+  lower bound `numpy==1.24.0` on Python 3.9–3.11 and the latest compatible
+  NumPy (up to 2.6.0) on Python 3.9–3.14; intermediate NumPy releases are not
+  individually pinned, and GitHub Actions remote results are still pending.
 
 ## Medium-term
 

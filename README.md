@@ -13,10 +13,10 @@ NumPy is the **only runtime dependency**. PyTorch and TensorFlow are not used
 anywhere in the library. An optional benchmark script compares against
 PyTorch and simply skips if PyTorch is not installed.
 
-- **Version:** 1.0.0
+- **Version:** 1.0.1
 - **Distribution:** `neuralpy-framework` (import name: `neuralpy`)
 - **Python:** >= 3.9 (tested on 3.9–3.14)
-- **NumPy:** >= 1.24 (tested with 2.0.2–2.6.0)
+- **NumPy:** >= 1.24 (tested with 1.24.0–2.6.0 across the compatibility matrix)
 - **License:** MIT
 
 > **Design honesty:** NeuralPy does not hide what it is. There is no
@@ -131,8 +131,8 @@ pip install ".[dev,build]"
 ```bash
 python -m build
 python -m twine check dist/*
-# -> dist/neuralpy_framework-1.0.0-py3-none-any.whl
-# -> dist/neuralpy_framework-1.0.0.tar.gz
+# -> dist/neuralpy_framework-1.0.1-py3-none-any.whl
+# -> dist/neuralpy_framework-1.0.1.tar.gz
 ```
 
 Alternative without the `build` package:
@@ -145,7 +145,7 @@ The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`
 plus the license in its metadata. Install the wheel with:
 
 ```bash
-pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 ```
 
 ### Verify the installation
@@ -158,7 +158,7 @@ from neuralpy.optimizers import Adam
 from neuralpy.losses import CrossEntropy
 from neuralpy.architectures import MLP, SparseMoE
 
-print(nf.__version__)   # 1.0.0
+print(nf.__version__)   # 1.0.1
 ```
 
 If you use the repository's pre-existing virtual environment, replace
@@ -331,7 +331,7 @@ model.compile(optimizer="sgd", loss="mse", metrics=["mse", "mae", "r2"])
 | `early_stopping=...` | `EarlyStopping` instance. |
 | `clipnorm=...`, `clipvalue=...` | Global gradient-norm or per-element gradient-value clipping. |
 | `gradient_accumulation_steps=1` | Accumulate gradients over this many batches per optimizer step. |
-| `restore_best_weights=True` | Restore the best validation weights at the end when validation is used. |
+| `restore_best_weights=True` | Restore the best validation weights at the end when validation is used, unless a callback changed/restored model weights during `on_train_end` or an `EarlyStopping` callback owns restoration (callbacks win). |
 | `parallel=runner` | A `DataParallelRunner` wrapping the same model instance. |
 
 `fit` returns a `History` object that behaves like a list of per-epoch training
@@ -616,6 +616,18 @@ history = model.fit(
 )
 ```
 
+End-of-training restoration precedence: `on_train_end` callbacks run in
+registration order. If a callback changes model parameters or buffers during
+`on_train_end` (for example restoring a snapshot or mutating weights), the
+state left by the callbacks wins and the Trainer skips its own
+`restore_best_weights` restore; with multiple callbacks the last writer wins.
+An `EarlyStopping` callback with `restore_best_weights=True` and captured best
+weights also owns restoration (preserving its `min_delta`-aware best). Without
+validation or a captured best state the Trainer does not restore, and if an
+`on_train_end` callback raises the exception propagates without a Trainer
+restore. Set `restore_best_weights=False` to opt out explicitly. See
+[docs/TRAINING_GUIDE.md](docs/TRAINING_GUIDE.md).
+
 For explicit resume control, use `Trainer` directly. `save_training_checkpoint`
 / `load_training_checkpoint` (and `Trainer.save_checkpoint` /
 `Trainer.load_checkpoint`) store model, optimizer, scheduler, callbacks,
@@ -772,7 +784,9 @@ rebuilt.load("model.npz", load_optimizer=False)
 - Pruning masks are stored in `mask/<name>` and survive save/load and further
   optimizer steps.
 - `model.state_dict()` / `model.load_state_dict(state, strict=True)` give
-  in-memory, name-keyed parameter/buffer dictionaries (strict by default).
+  in-memory, name-keyed views of parameter/buffer arrays (strict by default);
+  use `{k: v.copy() for k, v in state_dict().items()}` for an independent
+  snapshot.
 - `model.summary()` returns (and prints) a layer/parameter table.
 
 ### 8. Mixture of Experts
@@ -1307,8 +1321,12 @@ the sub-packages; each sub-package also defines its own `__all__`.
 .venv/bin/python -m pytest tests -q          # or: python -m pytest tests -q
 ```
 
-Current result: **792 passed in ~6 s** (Python 3.14.4, NumPy 2.5.5; CI and
-local containers also run the full suite on Python 3.9–3.14).
+Current result: **830 passed in ~6 s** (Python 3.14.4, NumPy 2.5.5). The same
+suite and all 8 examples also passed in local Python 3.9–3.14 containers across
+9 Python/NumPy combinations (NumPy 1.24.0–2.6.0; the 1.24.0 floor is exercised
+where NumPy supports that interpreter). `.github/workflows/ci.yml` runs that
+same 9-combination matrix in GitHub Actions; remote CI results are not
+available in this checkout.
 The suite covers core modules and serialization, every layer (including
 numerical gradient checks), losses/optimizers, training callbacks and
 checkpoint resume, all architectures, the MoE engine, data utilities,
@@ -1444,9 +1462,13 @@ These boundaries are intentional and documented rather than hidden:
 11. **Per-layer profiling requires a top-level `layers` `ModuleList`**
     (`Sequential`, `MLP`, CNN classifiers). Other architectures return an
     error entry in `Profiler.report(..., include_layers=True)`.
-12. **Python 3.9–3.14 is verified.** The full suite and examples pass across
-    that matrix (NumPy 2.0.2–2.6.0); the declared `numpy>=1.24` lower bound was
-    not independently tested below 2.0.2.
+12. **Python 3.9–3.14 is verified.** The full 830-test suite, all 8 examples
+    and the compatibility smoke checks pass in local containers across the
+    9-combination matrix (NumPy 1.24.0–2.6.0). NumPy 1.24.0 is exercised on
+    Python 3.9–3.11; NumPy 1.24.x does not support Python 3.12–3.14, so those
+    combinations use the latest compatible NumPy release. Intermediate NumPy
+    releases are not individually pinned in the matrix; see
+    [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 13. **Legacy main script (`legacy/main.py`)** still requires the HuggingFace
     `datasets` package and network access for Iris.
     `legacy/iris_preprocessing.npz` stores only `mean`, `std` and
@@ -1559,7 +1581,7 @@ is heavy.
 - [examples/](examples/) — runnable end-to-end scripts.
 
 Current development status: **Phase 13 complete** — implemented, tested,
-benchmarked, documented and packaged as version 1.0.0. Remaining items are
+benchmarked, documented and packaged as version 1.0.1. Remaining items are
 future enhancements listed in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md),
 not unfinished core features.
 

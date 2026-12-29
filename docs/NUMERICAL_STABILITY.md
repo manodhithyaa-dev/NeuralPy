@@ -17,26 +17,41 @@ branches:
 `exp` is never evaluated on a large positive argument, so `sigmoid(±1000)` is
 finite and does not overflow.
 
-### `softmax` — max-shifted, all-`-inf` safe
+### `softmax` — max-shifted, all-`-inf` safe, NaN-propagating
 `softmax(x, axis)` subtracts the row maximum before exponentiating. The shift
 is guarded:
 
 ```python
-row_max = np.max(x, axis=axis, keepdims=True)
+poison = np.any(np.isnan(x) | np.isposinf(x), axis=axis, keepdims=True)
+safe_x = np.where(poison, np.zeros_like(x), x)
+row_max = np.max(safe_x, axis=axis, keepdims=True)
 safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
-e = np.exp(x - safe_max)
+with np.errstate(over="ignore"):
+    shifted = safe_x - safe_max
+e = np.exp(shifted)
 denom = np.sum(e, axis=axis, keepdims=True)
-return np.divide(e, denom, out=np.zeros_like(e), where=denom > 0)
+out = np.divide(e, denom, out=np.zeros_like(e), where=denom > 0)
+return np.where(poison, np.array(np.nan, dtype=out.dtype), out)
 ```
 
 A row whose maximum is `-inf` (every entry is `-inf`) uses a shift of `0`, so
 `exp(-inf) == 0`, the denominator is `0`, and the `where=` guard returns an
 all-zero row instead of `NaN`. This is the fix for **BUG-005** in
-`audit/BUG_AUDIT_REPORT.md`.
+`audit/BUG_AUDIT_REPORT.md`. A row containing `NaN` or `+inf` propagates
+`NaN` to the whole row (without emitting a `RuntimeWarning`), consistent with
+the framework-wide NaN-propagation contract. Floating-point inputs preserve
+their dtype (`float32` stays `float32`, `float64` stays `float64`);
+non-floating inputs are cast to `float64`. Extremely wide finite rows (for
+example `[[3e38, -3e38, 0]]` in `float32` or `[[1e308, -1e308, 0]]` in
+`float64`) saturate the overflowed shift to `-inf` (probability `0`) without
+emitting an overflow `RuntimeWarning`.
 
 ### `log_softmax` — all-`-inf` returns `-inf`
 The same guarded shift is used; `np.where(denom > 0, out, -np.inf)` returns
-`-inf` (not `NaN`) for a fully masked row.
+`-inf` (not `NaN`) for a fully masked row, while rows containing `NaN` or
+`+inf` propagate `NaN` to the whole row. Dtype and extreme-value behaviour
+match `softmax`; a shifted difference larger than the dtype range saturates
+to `-inf` without a warning.
 
 ## 2. Losses
 
@@ -88,18 +103,22 @@ dividing by zero. Quantization is *fake* (see
 
 ## 6. What is NOT guaranteed
 
-* **NaN propagates.** NaN inputs flow through the framework and yield NaN
-  outputs rather than being silently repaired; this is covered by
+* **NaN propagates.** NaN inputs flow through the framework (including
+  `softmax`/`log_softmax`, which propagate NaN across the affected row) and
+  yield NaN outputs rather than being silently repaired; this is covered by
   `test_nan_input_propagates_without_crashing` in
   `tests/test_integration_remediation.py`.
-* **float32 is promoted to float64** in the compute paths (parameters are
-  floating arrays, and most layers cast non-floating inputs to `float64`). The
-  audit verified `float32` promotion; the suite does not specifically assert
-  it. The framework does not do mixed precision.
+* **No mixed precision.** Parameter arrays are stored as `float64` and
+  `sigmoid` computes in at least `float64`, so parameterised layers promote
+  `float32` activations to `float64`. Parameter-free transforms such as
+  `ReLU`, `Tanh`, `softmax` and `log_softmax` preserve the input floating
+  dtype (`float32` or `float64`); non-floating inputs are cast to `float64`.
 * **All-`-inf` softmax is a convention**, not a probability distribution: it
   returns zeros (and `-inf` log-probabilities), which callers must interpret.
-* **Extreme logits** (`±1e6`) through `CrossEntropy`/`BinaryCrossEntropy` were
-  verified finite but not exhaustively.
+* **Extreme logits** through `softmax`/`log_softmax` (including the widest
+  finite `float32`/`float64` rows) and `CrossEntropy`/`BinaryCrossEntropy`
+  (`±1e6` and wider) are covered by `tests/test_final_remediation.py`; values
+  outside the dtype range saturate to `0`/`-inf` as described above.
 
 ## 7. Evidence
 

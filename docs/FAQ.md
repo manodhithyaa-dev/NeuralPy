@@ -13,9 +13,10 @@ are never imported. The optional PyTorch benchmark script skips if it is absent.
 
 **Which Python and NumPy versions are supported?**
 The package declares Python `>=3.9` (classifiers list 3.9–3.14) and
-`numpy>=1.24`. The full test suite and all examples pass on Python 3.9–3.14
-(NumPy 2.0.2–2.6.0 across that matrix); see
-[COMPATIBILITY.md](COMPATIBILITY.md) for the exact run table.
+`numpy>=1.24`. The full 830-test suite and all examples pass locally in the
+9-combination matrix across Python 3.9–3.14 (NumPy 1.24.0–2.6.0; the 1.24.0
+floor is tested on Python 3.9–3.11 where NumPy supports it); see
+[COMPATIBILITY.md](COMPATIBILITY.md) for the exact run table and exclusions.
 
 **What license is NeuralPy under?**
 MIT — see [`LICENSE`](../LICENSE). Copyright (c) 2026 NeuralPy Contributors.
@@ -137,8 +138,8 @@ the repository root. The example scripts insert the project root into
 `sys.path`, so they also work when invoked directly from the root.
 
 **What do `python -m build` produce?**
-`dist/neuralpy_framework-1.0.0-py3-none-any.whl` (pure Python) and
-`dist/neuralpy_framework-1.0.0.tar.gz`. See
+`dist/neuralpy_framework-1.0.1-py3-none-any.whl` (pure Python) and
+`dist/neuralpy_framework-1.0.1.tar.gz`. See
 [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md).
 
 **Why is the distribution called `neuralpy-framework` instead of `neuralpy`?**

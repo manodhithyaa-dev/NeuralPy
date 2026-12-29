@@ -72,7 +72,10 @@ Softmax(axis=-1)
 $$ \text{softmax}(z)_i = \frac{e^{z_i}}{\sum_j e^{z_j}}. $$
 
 Reduces over `axis` (default the last). The forward calls the numerically
-stable `softmax` helper (subtract the row max; all-`-inf` rows become zeros).
+stable `softmax` helper (subtract the row max; all-`-inf` rows become zeros,
+while rows containing `NaN` or `+inf` yield `NaN`). Floating-point dtype is
+preserved (`float32`/`float64`); extreme finite spreads saturate to `0`
+without overflow warnings.
 The backward is the softmax Jacobian–vector product:
 
 $$ \frac{\partial L}{\partial z} = p \odot \left( g - \sum_j g_j p_j \right). $$

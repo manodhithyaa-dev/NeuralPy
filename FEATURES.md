@@ -1,7 +1,7 @@
 # NeuralPy Features
 
-A catalogue of what NeuralPy 1.0.0 implements, with honest notes on scope
-and limitations. Every item is exercised by the test-suite (792 tests) or the
+A catalogue of what NeuralPy 1.0.1 implements, with honest notes on scope
+and limitations. Every item is exercised by the test-suite (830 tests) or the
 example scripts; see [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) and
 [audit/POST_REMEDIATION_TEST_REPORT.md](audit/POST_REMEDIATION_TEST_REPORT.md).
 
@@ -207,8 +207,8 @@ See [docs/PROFILING_AND_BENCHMARKING.md](docs/PROFILING_AND_BENCHMARKING.md),
 | Deterministic seeded training | Implemented | For deterministic layers, seeds and single-threaded execution. |
 | Seeded MoE dropout | Implemented (fixed) | `Expert`/`MoELayer` propagate the seeded RNG. |
 | Thread safety of shared stateful layers | Limited | Separate instances are independent; one `MoELayer` instance must not be shared concurrently. |
-| Python 3.9–3.14 support | Verified | Full 792-test suite and 8 examples passed on Python 3.9–3.14 (NumPy 2.0.2–2.6.0); CI matrix configured with Python 3.9 on `ubuntu-22.04`. |
-| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.0-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. |
+| Python 3.9–3.14 support | Verified | Full 830-test suite, 8 examples and compatibility smoke passed locally in 9 Python/NumPy combinations (Python 3.9–3.14; NumPy 1.24.0–2.6.0, with the 1.24.0 floor on Python 3.9–3.11); CI matrix configured with Python 3.9 on `ubuntu-22.04`. Remote GitHub Actions results are not yet available. |
+| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.1-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. |
 | PyTorch baseline comparison | Optional | Benchmark script skips gracefully when PyTorch is absent. |
 
 ---

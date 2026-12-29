@@ -162,9 +162,25 @@ history = model.fit(X_train, y_train, epochs=200, val=(X_val, y_val), early_stop
 ```
 
 `early_stopping=True` builds a default `EarlyStopping` monitoring `val_loss`
-when validation is configured, else `loss`. `restore_best_weights=True` (the
-trainer default too) restores the best-epoch weights at the end of training.
-Non-finite monitored values do not advance the patience counter.
+when validation is configured, else `loss`. Non-finite monitored values do not
+advance the patience counter.
+
+### End-of-training restoration precedence
+
+`on_train_end` callbacks run in registration order. Any callback that changes
+the model's parameters/buffers in `on_train_end` (for example restoring a
+saved state or modifying weights) takes precedence: the Trainer compares the
+model state before and after `on_train_end` and skips its own
+`restore_best_weights` restore. With multiple callbacks, the last registered
+callback that writes weights wins. An `EarlyStopping` with
+`restore_best_weights=True` and captured best weights also owns restoration,
+even if its load is a no-op. Only when no callback changed state and no
+`EarlyStopping` owns restoration does the Trainer restore its best
+validation-loss state (when `validation_freq == 1` and validation ran). A
+callback can also opt out explicitly with `trainer.restore_best_weights =
+False`. Without validation or a captured best state the Trainer does not
+restore, but callbacks still run. If an `on_train_end` callback raises, the
+exception propagates and the Trainer does not restore.
 
 ## See also
 
