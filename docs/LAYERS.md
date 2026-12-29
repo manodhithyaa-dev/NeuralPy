@@ -99,11 +99,11 @@ Channels-last 2-D convolution. `kernel_size` may be an int or a pair;
 | output | `(N, H_out, W_out, out_channels)` |
 
 `in_channels` and `out_channels` must be divisible by `groups`. The forward
-pass uses `im2col` (`numpyforge/core/operations.py`), which materializes
+pass uses `im2col` (`neuralpy/core/operations.py`), which materializes
 patches — exact but memory-heavy for large feature maps.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 conv = nf.Conv2D(3, 8, kernel_size=3, padding=1)
 print(conv(np.zeros((2, 16, 16, 3))).shape)   # (2, 16, 16, 8)
 ```

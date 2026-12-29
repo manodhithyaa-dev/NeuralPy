@@ -1,6 +1,6 @@
 # Test Coverage
 
-This document summarises what the NumPyForge test suite covers, what was
+This document summarises what the NeuralPy test suite covers, what was
 verified independently during the audit, and where gaps remain. It is grounded
 in `audit/BUG_AUDIT_REPORT.md`, `audit/TEST_COVERAGE_GAPS.md` and the evidence
 files under `audit/evidence/`.

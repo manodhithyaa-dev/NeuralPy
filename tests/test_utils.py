@@ -8,7 +8,7 @@ import logging
 import numpy as np
 import pytest
 
-from numpyforge import (
+from neuralpy import (
     Adam,
     BatchNorm,
     Dense,
@@ -20,7 +20,7 @@ from numpyforge import (
     SGD,
     Tanh,
 )
-from numpyforge.core import (
+from neuralpy.core import (
     col2im,
     compute_fans,
     constant,
@@ -50,9 +50,9 @@ from numpyforge.core import (
     xavier_uniform,
     zeros,
 )
-from numpyforge.core.parameter import Parameter as CoreParameter
-from numpyforge.core.serialization import load_model, save_model
-from numpyforge.utils import (
+from neuralpy.core.parameter import Parameter as CoreParameter
+from neuralpy.core.serialization import load_model, save_model
+from neuralpy.utils import (
     apply_pruning,
     check_array,
     check_finite,
@@ -201,8 +201,8 @@ class TestRandomAndLogging:
         assert get_logger() is logger
         assert get_logger("") is logger
         child = get_logger("training")
-        assert child.name == "numpyforge.training"
-        assert get_logger("numpyforge.custom").name == "numpyforge.custom"
+        assert child.name == "neuralpy.training"
+        assert get_logger("neuralpy.custom").name == "neuralpy.custom"
         assert isinstance(child, logging.Logger)
         old = logger.level
         try:

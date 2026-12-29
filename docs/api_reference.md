@@ -1,10 +1,10 @@
-# NumPyForge API Reference
+# NeuralPy API Reference
 
-All names below are importable from the top-level `numpyforge` package as well
+All names below are importable from the top-level `neuralpy` package as well
 as from the sub-package listed in each heading. Signatures show the primary
 parameters; see docstrings in the source for full details.
 
-## `numpyforge.core`
+## `neuralpy.core`
 
 ### Building blocks
 
@@ -38,7 +38,7 @@ parameters; see docstrings in the source for full details.
 | `prune(amount, dim=None, method="magnitude", include_bias=False, accumulate=True)` | See `utils.pruning.apply_pruning`. |
 | `get_config()` / `from_config(config)` | JSON-serialisable architecture description. |
 
-### Initialization (`numpyforge.core.initialization`)
+### Initialization (`neuralpy.core.initialization`)
 
 `KNOWN_INITS`, `resolve_init_name(init)`, `compute_fans(shape, fan_in=None,
 fan_out=None)`, `initialize_weights(shape, init="he", rng=None, fan_in=None,
@@ -52,14 +52,14 @@ For `compute_fans(shape)` (2-D `(rows, cols)` returns `(rows, cols)`; 1-D
 returns `(n, n)`; for conv kernels the product of all axes except the last is
 `fan_in`, and `fan_out = fan_in * out_channels / in_channels_per_group`).
 
-### Operations (`numpyforge.core.operations`)
+### Operations (`neuralpy.core.operations`)
 
 `sigmoid`, `softmax(x, axis=-1)`, `log_softmax(x, axis=-1)`, `one_hot(labels,
 num_classes)`, `im2col`, `col2im`, `conv_output_size(size, kernel, stride=1,
 padding=0, dilation=1)`, `conv2d_forward(x, weight, bias=None, stride=1,
 padding=0, dilation=1, groups=1)`, `conv2d_backward(grad_output, cache)`.
 
-### Gradient checking (`numpyforge.core.gradients`)
+### Gradient checking (`neuralpy.core.gradients`)
 
 - `numerical_gradient(func, x, eps=1e-6)` — central differences for a scalar
   function of a float array.
@@ -76,14 +76,14 @@ padding=0, dilation=1, groups=1)`, `conv2d_backward(grad_output, cache)`.
 Both checks include auxiliary losses, restore RNG/buffer state and zero
 gradients on exit.
 
-### Serialization (`numpyforge.core.serialization`)
+### Serialization (`neuralpy.core.serialization`)
 
 `save_model(model, path, include_optimizer=True)`, `load_model(path,
 strict=True)`, `load_model_weights(model, path, strict=True,
 load_optimizer=True)`, `layer_to_config`, `layer_from_config`,
 `layers_from_config`.
 
-## `numpyforge.layers`
+## `neuralpy.layers`
 
 | Layer | Constructor |
 | --- | --- |
@@ -111,7 +111,7 @@ load_optimizer=True)`, `layer_to_config`, `layer_from_config`,
 Convolutions use channels-last `(N, H, W, C)` inputs; `Conv2D` weight layout
 is `(kh, kw, in_channels // groups, out_channels)`.
 
-## `numpyforge.losses`
+## `neuralpy.losses`
 
 | Name | Call / constructor |
 | --- | --- |
@@ -125,7 +125,7 @@ is `(kh, kw, in_channels // groups, out_channels)`.
 Registry: `register_loss(name, cls, aliases=...)`, `get_loss(name)`,
 `list_losses()`, `resolve_loss(spec)`.
 
-## `numpyforge.optimizers`
+## `neuralpy.optimizers`
 
 | Optimizer | Constructor |
 | --- | --- |
@@ -139,7 +139,7 @@ Also `Optimizer` (base), `clip_grad_norm_`, `clip_grad_value_`,
 `list_optimizers`, `resolve_optimizer`. String aliases: `sgd`, `rmsprop` /
 `rms_prop`, `adam`, `adamw`.
 
-## `numpyforge.architectures`
+## `neuralpy.architectures`
 
 All architectures subclass `Architecture(Model)`, accept `loss`, `optimizer`,
 `lr`, `l1`, `l2`, `metrics`, `seed`, `name`, compile themselves in `__init__`
@@ -157,7 +157,7 @@ when a loss is given (most default to a sensible loss), expose `get_config` /
 `MLP` and the CNN models store their stack in `self.layers` (a `ModuleList`),
 which `Profiler.profile_layers` can profile per layer.
 
-## `numpyforge.moe`
+## `neuralpy.moe`
 
 | Symbol | Description |
 | --- | --- |
@@ -175,7 +175,7 @@ which `Profiler.profile_layers` can profile per layer.
 `normalized_entropy`, `confidence`, `imbalance`, `indices`, `gates`, `probs`,
 `max_probability_histogram`, `expert_choice_fractions`.
 
-## `numpyforge.training`
+## `neuralpy.training`
 
 - `Trainer(model, optimizer=None, loss=None, *, epochs=100, batch_size=32,
   shuffle=True, validation_data=None, validation_split=0.0,
@@ -208,7 +208,7 @@ which `Profiler.profile_layers` can profile per layer.
   average="macro")`, `get_metric`, `default_metrics_for_loss`,
   `compute_metrics`, `evaluate_predictions`.
 
-## `numpyforge.parallel`
+## `neuralpy.parallel`
 
 | Symbol | Description |
 | --- | --- |
@@ -220,7 +220,7 @@ which `Profiler.profile_layers` can profile per layer.
 | `ExpertParallelExecutor(num_workers=None, backend="thread")` | `forward(x, indices, gates, experts, training=False)` / `backward(grad, cache, experts)` used by `MoELayer(..., expert_parallel=executor)`. |
 | `shard_indices(n, num_shards)` | Contiguous index splits. |
 
-## `numpyforge.data`
+## `neuralpy.data`
 
 - Datasets: `Dataset` (abstract), `ArrayDataset(X, y=None)` with
   `split(test_size=0.2, val_size=None, stratify=False, shuffle=True,
@@ -244,7 +244,7 @@ which `Profiler.profile_layers` can profile per layer.
   `augment_batch(images, labels=None, horizontal_flip=0.0, max_shift=0,
   noise_std=0.0, rng=None)`.
 
-## `numpyforge.profiling`
+## `neuralpy.profiling`
 
 - Timing: `TimingResult` (dataclass with `to_dict()`), `time_function`,
   `benchmark_forward(model, x, repeats=5, warmup=1)`,
@@ -263,7 +263,7 @@ which `Profiler.profile_layers` can profile per layer.
 - Layer profiling: `Profiler(model)`, `LayerProfile`,
   `format_layer_profiles(profiles)`.
 
-## `numpyforge.utils`
+## `neuralpy.utils`
 
 - Validation: `check_array(x, name="input", ndim=None, dtype=float)`,
   `check_finite(x, name="array")`, `check_same_shape(a, b, name_a="a",
@@ -287,6 +287,6 @@ which `Profiler.profile_layers` can profile per layer.
 
 ## Top-level exports
 
-`numpyforge.__version__ == "1.0.0"` and `numpyforge.__all__` re-exports all
+`neuralpy.__version__ == "1.0.0"` and `neuralpy.__all__` re-exports all
 public names from the sub-packages listed above (249 names). Each sub-package
 defines its own `__all__`.

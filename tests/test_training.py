@@ -8,10 +8,10 @@ import os
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge import Adam, CrossEntropy, Dense, MSE, ReLU, Sequential, SGD
-from numpyforge.core.serialization import load_model
-from numpyforge.training import (
+import neuralpy as nf
+from neuralpy import Adam, CrossEntropy, Dense, MSE, ReLU, Sequential, SGD
+from neuralpy.core.serialization import load_model
+from neuralpy.training import (
     Accuracy,
     BatchProgressCallback,
     BestModelCheckpoint,

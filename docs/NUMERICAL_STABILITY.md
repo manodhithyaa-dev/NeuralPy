@@ -1,14 +1,14 @@
 # Numerical Stability
 
-NumPyForge is a pure-NumPy framework with hand-written forward and backward
+NeuralPy is a pure-NumPy framework with hand-written forward and backward
 passes. This document describes the numerical-stability measures that are
 actually implemented in the source and the limits of those guarantees. Every
-claim below is grounded in code under `numpyforge/`.
+claim below is grounded in code under `neuralpy/`.
 
 ## 1. Activations and probability transforms
 
 ### `sigmoid` — overflow-safe
-`numpyforge/core/operations.py` implements the logistic function in two
+`neuralpy/core/operations.py` implements the logistic function in two
 branches:
 
 * `x >= 0` → `1 / (1 + exp(-x))`
@@ -41,7 +41,7 @@ The same guarded shift is used; `np.where(denom > 0, out, -np.inf)` returns
 ## 2. Losses
 
 ### `CrossEntropy`
-`numpyforge/losses/classification.py` computes `log_p = log_softmax(z, axis=1)`
+`neuralpy/losses/classification.py` computes `log_p = log_softmax(z, axis=1)`
 and `per_sample = -sum(targets * log_p)`. Working in log space avoids
 overflow/underflow for extreme logits. The gradient is
 `(probs - targets) * weights / denom`. Class weights, label smoothing and
@@ -58,15 +58,15 @@ Uses the stable form `np.logaddexp(0.0, z) - t * z`, equivalent to
 ### `BatchNorm`
 `std = np.sqrt(var + self.eps)` with default `eps = 1e-5`. Running statistics
 use the biased batch variance (`ddof=0`). A single-sample batch yields variance
-`0` and remains finite through `eps`. `numpyforge/layers/batchnorm.py`.
+`0` and remains finite through `eps`. `neuralpy/layers/batchnorm.py`.
 
 ### `LayerNorm`
 `inv_std = 1.0 / np.sqrt(var + self.eps)` with default `eps = 1e-5`.
-`numpyforge/layers/layernorm.py`.
+`neuralpy/layers/layernorm.py`.
 
 ## 4. Quantization
 
-`numpyforge/utils/quantization.py` uses affine ranges:
+`neuralpy/utils/quantization.py` uses affine ranges:
 
 * **Symmetric**: `amax = max|data|`, `scale = amax / qmax` (or `1.0` when
   `amax == 0`), `zero_point = 0`.

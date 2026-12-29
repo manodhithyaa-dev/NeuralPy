@@ -11,8 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import Dense, MLP, SparseMoE
-from numpyforge.moe import MoELayer
+from neuralpy import Dense, MLP, SparseMoE
+from neuralpy.moe import MoELayer
 
 
 def make_clusters(n=600, features=8, classes=4, seed=0):

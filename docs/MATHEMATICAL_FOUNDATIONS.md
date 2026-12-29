@@ -1,8 +1,8 @@
 # Mathematical Foundations
 
 This document collects the notation and the core equations that the rest of
-the NumPyForge documentation refers to. Everything here is implemented in
-plain NumPy under `numpyforge/`; there is no automatic differentiation, so
+the NeuralPy documentation refers to. Everything here is implemented in
+plain NumPy under `neuralpy/`; there is no automatic differentiation, so
 each equation below is paired with the gradient that the corresponding
 `backward` method computes by hand.
 
@@ -27,7 +27,7 @@ See also: [Neural Networks](NEURAL_NETWORKS.md), [Layers](LAYERS.md),
 | $y, t$ | target |
 | $L$ | scalar loss |
 
-NumPyForge is **channels-last** for images: a convolution input is
+NeuralPy is **channels-last** for images: a convolution input is
 `(N, H, W, C)`. Dense layers apply an affine map to the *last* axis and
 preserve all leading axes, so an input `(batch, seq, d_in)` becomes
 `(batch, seq, d_out)`.
@@ -46,7 +46,7 @@ $$ \frac{\partial L}{\partial W} = x^{\top} \frac{\partial L}{\partial y}, \qqua
    \frac{\partial L}{\partial x} = \frac{\partial L}{\partial y} W^{\top}. $$
 
 These are exactly the three lines in `Dense.backward`
-(`numpyforge/layers/dense.py`): `x2d.T @ g2d`, `g2d.sum(axis=0)` and
+(`neuralpy/layers/dense.py`): `x2d.T @ g2d`, `g2d.sum(axis=0)` and
 `g2d @ W.data.T`.
 
 ## The chain rule
@@ -62,7 +62,7 @@ input gradient into the previous layer:
 
 $$ \frac{\partial L}{\partial x_0} = J_1^{\top} J_2^{\top} \cdots J_k^{\top} \frac{\partial L}{\partial x_k}. $$
 
-Because NumPyForge has no autograd, these Jacobian products are written out
+Because NeuralPy has no autograd, these Jacobian products are written out
 by hand in each layer's `backward` method. See
 [Backpropagation](BACKPROPAGATION.md).
 
@@ -80,7 +80,7 @@ product `grad * f'(z)`:
 | GELU (tanh approx.) | $\tfrac12 z\,(1+\tanh(u))$, $u = \sqrt{2/\pi}\,(z+0.044715 z^3)$ | see [Activations](ACTIVATIONS.md) |
 
 The logistic sigmoid is evaluated in an overflow-safe split
-(`numpyforge/core/operations.py`): for $z \ge 0$ it uses
+(`neuralpy/core/operations.py`): for $z \ge 0$ it uses
 $1/(1+e^{-z})$ and for $z < 0$ it uses $e^{z}/(1+e^{z})$.
 
 ## Softmax and log-softmax
@@ -111,7 +111,7 @@ The output spatial size is
 
 $$ H_{out} = \left\lfloor \frac{H + 2p - \delta(k_h-1) - 1}{s} \right\rfloor + 1, $$
 
-computed by `conv_output_size` in `numpyforge/core/operations.py`. The
+computed by `conv_output_size` in `neuralpy/core/operations.py`. The
 weight shape is `(k_h, k_w, in_channels // groups, out_channels)`. The
 forward pass materializes patches with `im2col` and performs a matrix
 multiply; `conv2d_backward` reverses this with `col2im` (a scatter-add).

@@ -1,15 +1,15 @@
 # Changelog
 
-All notable changes to NumPyForge are documented in this file.
+All notable changes to NeuralPy are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The current version is declared in [`pyproject.toml`](pyproject.toml) and exposed
-as `numpyforge.__version__`.
+as `neuralpy.__version__`.
 
 ## [1.0.0] — unreleased
 
-The first release of NumPyForge, a lightweight, modular neural-network framework
+The first release of NeuralPy, a lightweight, modular neural-network framework
 built on NumPy alone. NumPy is the only runtime dependency; there is no
 automatic-differentiation engine, no mixed precision, quantization is simulated,
 and pruning is mask-based. See the [README](README.md) for the feature overview,
@@ -19,6 +19,22 @@ and the [FAQ](docs/FAQ.md) for common questions.
 This entry records the defects found by the read-only audit in
 [`audit/BUG_AUDIT_REPORT.md`](audit/BUG_AUDIT_REPORT.md) and fixed during the
 remediation session, together with the regression tests that lock the fixes in.
+
+### Changed
+
+- **Project renamed from NumPyForge to NeuralPy.**
+  - Distribution and import package renamed from `numpyforge` to `neuralpy`;
+    all public imports, examples, docs and tooling now use `neuralpy`.
+  - Public API surface (249 exports), signatures, numerical behaviour and
+    features are preserved.
+  - New model archives store metadata `"format": "neuralpy"`; older archives
+    using `"format": "numpyforge"` still load.
+  - New training checkpoints store `"format": "neuralpy.checkpoint"`;
+    `load_training_checkpoint` still accepts `"numpyforge.checkpoint"`.
+  - Logging root name and thread-name prefix renamed from `numpyforge` to
+    `neuralpy`.
+  - Copyright holder updated to NeuralPy Contributors in `LICENSE` (MIT terms
+    unchanged).
 
 ### Fixed
 
@@ -79,4 +95,4 @@ remediation session, together with the regression tests that lock the fixes in.
   modified; it is kept for reference and compatibility testing. See the
   [migration guide](docs/MIGRATION_GUIDE.md) for moving off it.
 - The [LICENSE](LICENSE) is MIT and is unchanged; copyright is held by the
-  NumPyForge Contributors as stated in that file.
+  NeuralPy Contributors as stated in that file.

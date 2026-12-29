@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import CNNClassifier
+from neuralpy import CNNClassifier
 
 
 def make_images(n=256, size=8, seed=0):

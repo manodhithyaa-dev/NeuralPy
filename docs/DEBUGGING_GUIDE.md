@@ -1,14 +1,14 @@
 # Debugging Guide
 
-Diagnostics built into NumPyForge 1.0.0: finite-difference gradient checking,
+Diagnostics built into NeuralPy 1.0.0: finite-difference gradient checking,
 profiling, memory tracking, common error messages, and bug reproduction.
 Grounded in the source at this version.
 
 ## 1. Gradient checking
 
 There is no autodiff engine, so backward passes are verified against central
-finite differences in `numpyforge/core/gradients.py` (re-exported from
-`numpyforge` and `numpyforge.core`):
+finite differences in `neuralpy/core/gradients.py` (re-exported from
+`neuralpy` and `neuralpy.core`):
 
 ```python
 numerical_gradient(func, x, eps=1e-6) -> np.ndarray
@@ -70,7 +70,7 @@ element in place.
 
 ## 2. Profiler
 
-`numpyforge.profiling.Profiler(model)` (non-`None` model required) measures
+`neuralpy.profiling.Profiler(model)` (non-`None` model required) measures
 latency:
 
 | Method (defaults) | Returns |
@@ -111,7 +111,7 @@ to disable. If `tracemalloc` was already tracing, the tracker resets the peak
 rather than starting/stopping tracing. Passing arguments raises `TypeError:
 MemoryTracker() takes no arguments`.
 
-Static helpers in `numpyforge.profiling`: `parameter_memory(model,
+Static helpers in `neuralpy.profiling`: `parameter_memory(model,
 trainable_only=False, itemsize=None)` returns `{"total_bytes", "total_mb",
 "by_parameter"}` (`itemsize` overrides storage width, e.g. 1 for 8-bit
 estimates); `buffer_memory(model)` returns `total_bytes`/`total_mb`/`by_buffer`;
@@ -128,7 +128,7 @@ and Python overhead**—use `MemoryTracker` for empirical process measurement.
 
 | Error | Cause and fix |
 | --- | --- |
-| `ModuleNotFoundError: No module named 'numpyforge'` | Run from repo root or install editable: `.venv/bin/python -m pip install -e ".[dev]"`. |
+| `ModuleNotFoundError: No module named 'neuralpy'` | Run from repo root or install editable: `.venv/bin/python -m pip install -e ".[dev]"`. |
 | `RuntimeError: <Model> has no loss configured. Call model.compile(...) first.` (or optimizer) | Compile the model or pass `loss=`/`optimizer=` to the constructor. |
 | `RuntimeError: grad_check_model requires a compiled model (loss must be set)` | Compile before `grad_check_model`. |
 | `ValueError: Unknown optimizer 'x'. Available: [...]` (also loss/architecture/activation) | Check registered names/aliases (`list_optimizers`, `list_losses`, `list_architectures`); register custom entries first. |

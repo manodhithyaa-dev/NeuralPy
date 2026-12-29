@@ -12,17 +12,17 @@ import json
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge.core.model import Model
-from numpyforge.layers.dense import Dense
-from numpyforge.losses.classification import CrossEntropy
-from numpyforge.losses.regression import MSE
-from numpyforge.moe.metrics import load_imbalance
-from numpyforge.optimizers import SGD, Adam
-from numpyforge.optimizers.base import clip_grad_norm_, compute_grad_norm
-from numpyforge.parallel.data_parallel import DataParallelRunner
-from numpyforge.profiling.memory import parameter_memory
-from numpyforge.profiling.profiler import Profiler
+import neuralpy as nf
+from neuralpy.core.model import Model
+from neuralpy.layers.dense import Dense
+from neuralpy.losses.classification import CrossEntropy
+from neuralpy.losses.regression import MSE
+from neuralpy.moe.metrics import load_imbalance
+from neuralpy.optimizers import SGD, Adam
+from neuralpy.optimizers.base import clip_grad_norm_, compute_grad_norm
+from neuralpy.parallel.data_parallel import DataParallelRunner
+from neuralpy.profiling.memory import parameter_memory
+from neuralpy.profiling.profiler import Profiler
 
 
 # --------------------------------------------------------------------------
@@ -846,7 +846,7 @@ class TestAuditTrainingCheckpointAndValidation:
             nf.BestModelCheckpoint(tmp_path / "b.npz", min_delta=bad)
 
     def test_metric_improved_ignores_nonfinite_values(self):
-        from numpyforge.training.callbacks import metric_improved
+        from neuralpy.training.callbacks import metric_improved
 
         assert metric_improved(np.nan, None, "min", 0.0) is False
         assert metric_improved(np.inf, None, "min", 0.0) is False
@@ -1297,12 +1297,12 @@ class TestAuditMoEValidation:
 # --------------------------------------------------------------------------
 class TestAuditPruningAtomicity:
     def test_compute_mask_rejects_bool_amount(self):
-        from numpyforge.utils.pruning import compute_mask
+        from neuralpy.utils.pruning import compute_mask
         with pytest.raises(TypeError):
             compute_mask(np.ones((2, 2)), True)
 
     def test_apply_pruning_leaves_model_untouched_on_error(self):
-        from numpyforge.utils.pruning import apply_pruning
+        from neuralpy.utils.pruning import apply_pruning
         model = nf.Sequential([Dense(2, 2, seed=0), nf.Conv2D(1, 2, kernel_size=3, seed=1)])
         before = [p.data.copy() for p in model.parameters()]
         with pytest.raises((ValueError, TypeError)):
@@ -1316,7 +1316,7 @@ class TestAuditPruningAtomicity:
 
 class TestAuditOptimizerStepAtomicity:
     def test_step_does_not_partially_update_on_shape_mismatch(self):
-        from numpyforge.core.parameter import Parameter
+        from neuralpy.core.parameter import Parameter
         p1 = Parameter(np.ones(2), name="a")
         p2 = Parameter(np.ones(2), name="b")
         p1.grad[:] = 1.0
@@ -1440,7 +1440,7 @@ class TestAuditProfilingItemsize:
 
     @pytest.mark.parametrize("bad", [True, 2.5, 0, -8, "8"])
     def test_itemsize_is_validated(self, bad):
-        from numpyforge.profiling.memory import (
+        from neuralpy.profiling.memory import (
             estimate_training_memory,
             gradient_memory,
             parameter_memory,

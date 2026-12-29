@@ -1,7 +1,7 @@
 # Optimizers
 
 Optimizers update `Parameter.data` in place from accumulated gradients. All
-optimizers derive from `Optimizer` (`numpyforge/optimizers/base.py`) and store
+optimizers derive from `Optimizer` (`neuralpy/optimizers/base.py`) and store
 per-parameter state keyed by the parameter's qualified name, so
 `state_dict()` / `load_state_dict()` can be checkpointed.
 
@@ -55,7 +55,7 @@ Constraints: `dampening` in `[0, 1]`; Nesterov requires `momentum > 0` and
 `dampening == 0`. `state_slots` is 1 when momentum is used, else 0.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 w = nf.Parameter(np.array([1.0, 2.0]), name="W")
 w.grad = np.array([0.1, -0.2])
 nf.SGD(lr=0.5, momentum=0.9).step(w)

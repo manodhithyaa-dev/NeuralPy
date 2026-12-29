@@ -2,7 +2,7 @@
 
 A loss is a callable `loss(pred, y) -> (scalar_loss, grad_pred)` where
 `grad_pred` has the same shape as `pred` and is the gradient of the **mean**
-loss with respect to `pred` (`numpyforge/losses/base.py`). Losses are
+loss with respect to `pred` (`neuralpy/losses/base.py`). Losses are
 resolved from names through the registry (`get_loss`, `resolve_loss`).
 
 See also: [Neural Networks](NEURAL_NETWORKS.md), [Optimizers](OPTIMIZERS.md),
@@ -47,7 +47,7 @@ $$ \ell(d) = \begin{cases} \tfrac12 d^2 & |d| \le \delta \\ \delta(|d| - \tfrac1
 in the tails, combining MSE's smoothness with MAE's robustness.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 loss, grad = nf.Huber(delta=1.0)(np.array([0.0, 3.0]), np.array([0.0, 0.0]))
 print(round(loss, 4))    # mean of [0.0, 2.5] -> 1.25
 print(grad)              # [0.0, 0.5]
@@ -86,7 +86,7 @@ Options:
   raised.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 z = np.array([[2.0, 1.0, 0.0]])       # logits
 loss, grad = nf.CrossEntropy()(z, np.array([0]))
 print(round(loss, 4))                 # ~0.4076

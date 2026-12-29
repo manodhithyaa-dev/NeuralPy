@@ -1,19 +1,19 @@
-# NumPyForge Usage Guide
+# NeuralPy Usage Guide
 
 **Version:** 1.0.0  
 **Python:** >= 3.9 (tested on 3.14.4)  
 **NumPy:** >= 1.24 (tested on 2.5.5)  
 **License:** MIT
 
-This is the complete, standalone usage manual for NumPyForge. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
+This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
 
-> **Source of truth.** This guide is written against the package source in `numpyforge/`. Where other documentation disagrees (for example on callback types, `MemoryTracker` arguments, `register_loss` aliases, benchmark defaults or `Normalizer.inverse_transform`), the source and this guide take precedence.
+> **Source of truth.** This guide is written against the package source in `neuralpy/`. Where other documentation disagrees (for example on callback types, `MemoryTracker` arguments, `register_loss` aliases, benchmark defaults or `Normalizer.inverse_transform`), the source and this guide take precedence.
 
 ---
 
 ## Table of contents
 
-1. [Design honesty and what NumPyForge is](#1-design-honesty-and-what-numpyforge-is)
+1. [Design honesty and what NeuralPy is](#1-design-honesty-and-what-neuralpy-is)
 2. [Installation and verification](#2-installation-and-verification)
 3. [Quick start](#3-quick-start)
 4. [Core concepts and conventions](#4-core-concepts-and-conventions)
@@ -40,9 +40,9 @@ This is the complete, standalone usage manual for NumPyForge. It covers installa
 
 ---
 
-## 1. Design honesty and what NumPyForge is
+## 1. Design honesty and what NeuralPy is
 
-NumPyForge is a lightweight, modular neural-network framework built on NumPy alone (NumPy is its only runtime dependency). It provides explicit forward/backward layers, training, metrics, data utilities, serialization, common architectures (MLP, CNN, ResNet, autoencoders, VAE, Mixture-of-Experts), parallel execution facades, mask-based pruning, simulated quantization and profiling.
+NeuralPy is a lightweight, modular neural-network framework built on NumPy alone (NumPy is its only runtime dependency). It provides explicit forward/backward layers, training, metrics, data utilities, serialization, common architectures (MLP, CNN, ResNet, autoencoders, VAE, Mixture-of-Experts), parallel execution facades, mask-based pruning, simulated quantization and profiling.
 
 The design boundaries are intentional and should inform how you use it:
 
@@ -61,8 +61,8 @@ The design boundaries are intentional and should inform how you use it:
 ### From a repository checkout (recommended for development)
 
 ```bash
-git clone <your-repo-url> numpyforge   # or use your existing checkout
-cd numpyforge
+git clone <your-repo-url> neuralpy   # or use your existing checkout
+cd neuralpy
 
 python -m venv .venv
 source .venv/bin/activate              # Windows: .venv\Scripts\activate
@@ -78,8 +78,8 @@ The repository also ships a pre-created environment. If you use it, replace `pyt
 ```bash
 pip install .                          # wheel-style install from source
 pip install ".[dev,build]"             # pytest + build/wheel/setuptools
-python -m build                        # dist/numpyforge-1.0.0-py3-none-any.whl and .tar.gz
-pip install dist/numpyforge-1.0.0-py3-none-any.whl
+python -m build                        # dist/neuralpy-1.0.0-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy-1.0.0-py3-none-any.whl
 ```
 
 | Extra | Installs | Purpose |
@@ -87,23 +87,23 @@ pip install dist/numpyforge-1.0.0-py3-none-any.whl
 | `dev` | `pytest>=7.0` | Run the test-suite. |
 | `build` | `build`, `wheel`, `setuptools>=77` | Build wheels and source distributions. |
 
-The wheel is pure Python (`py3-none-any`) and includes `numpyforge/py.typed`. The `legacy/` directory is **not** installed in the wheel, but is included in the source distribution (and of course in a checkout).
+The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel, but is included in the source distribution (and of course in a checkout).
 
 ### Verify the installation
 
 ```python
-import numpyforge as nf
-from numpyforge import NeuralNetwork
-from numpyforge.layers import Dense, ReLU
-from numpyforge.optimizers import Adam
-from numpyforge.losses import CrossEntropy
-from numpyforge.architectures import MLP, SparseMoE
+import neuralpy as nf
+from neuralpy import NeuralNetwork
+from neuralpy.layers import Dense, ReLU
+from neuralpy.optimizers import Adam
+from neuralpy.losses import CrossEntropy
+from neuralpy.architectures import MLP, SparseMoE
 
 print(nf.__version__)   # 1.0.0
 print(len(nf.__all__))  # 249 public exports
 ```
 
-Sub-packages have their own `__all__`: `numpyforge.core`, `layers`, `losses`, `optimizers`, `architectures`, `moe`, `training`, `parallel`, `data`, `profiling`, `utils`. Nearly every public name is also re-exported at the top level.
+Sub-packages have their own `__all__`: `neuralpy.core`, `layers`, `losses`, `optimizers`, `architectures`, `moe`, `training`, `parallel`, `data`, `profiling`, `utils`. Nearly every public name is also re-exported at the top level.
 
 Run the tests and examples from the repository root:
 
@@ -120,7 +120,7 @@ Train a small classifier end to end:
 
 ```python
 import numpy as np
-from numpyforge import MLP, Softmax
+from neuralpy import MLP, Softmax
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(256, 4))
@@ -158,7 +158,7 @@ model.summary()
 `train_test_split`, `StandardScaler` and `DataLoader` compose with the same model:
 
 ```python
-from numpyforge.data import DataLoader, StandardScaler, train_test_split
+from neuralpy.data import DataLoader, StandardScaler, train_test_split
 
 X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, stratify=y, seed=0)
 scaler = StandardScaler().fit(X_tr)
@@ -218,7 +218,7 @@ for epoch in range(5):
 
 ### Errors and validation
 
-NumPyForge raises explicit `TypeError`/`ValueError`/`RuntimeError` for invalid arguments, un-compiled training, calling `backward` before `forward`, invalid shapes, missing monitors, closed pools, missing files/keys and out-of-range labels. `RuntimeError` is used for state/order errors (e.g. `module.auxiliary_loss()` before forward in MoE, `backward` before `forward`, using a fitted transformer before `fit`, a closed backend).
+NeuralPy raises explicit `TypeError`/`ValueError`/`RuntimeError` for invalid arguments, un-compiled training, calling `backward` before `forward`, invalid shapes, missing monitors, closed pools, missing files/keys and out-of-range labels. `RuntimeError` is used for state/order errors (e.g. `module.auxiliary_loss()` before forward in MoE, `backward` before `forward`, using a fitted transformer before `fit`, a closed backend).
 
 ---
 
@@ -426,7 +426,7 @@ Sequential(layers=None, loss=None, optimizer=None, name: str | None = None)
 
 ```python
 import numpy as np
-from numpyforge import Sequential, Dense, ReLU, BatchNorm, Dropout, CrossEntropy
+from neuralpy import Sequential, Dense, ReLU, BatchNorm, Dropout, CrossEntropy
 
 model = Sequential([
     Dense(8, 64, seed=0), BatchNorm(64), ReLU(), Dropout(0.1, seed=0),
@@ -453,7 +453,7 @@ Legacy-compatible subclass of `Sequential`.
 
 ```python
 import numpy as np
-from numpyforge import Model, Parameter, Dense, ReLU, grad_check_model
+from neuralpy import Model, Parameter, Dense, ReLU, grad_check_model
 
 class TwoLayerModel(Model):
     def __init__(self, n_in=3, n_hidden=8, n_out=1, seed=0):
@@ -491,7 +491,7 @@ assert report["loss"] > 0
 
 ### 6.1 `.npz` archive format
 
-NumPyForge never pickles. A saved model is a `.npz` archive (not compressed by default) containing:
+NeuralPy never pickles. A saved model is a `.npz` archive (not compressed by default) containing:
 
 | Key | Content |
 | --- | --- |
@@ -514,7 +514,7 @@ Rules:
 ```python
 import os
 import numpy as np
-from numpyforge import MLP, load_model, load_model_weights, save_model
+from neuralpy import MLP, load_model, load_model_weights, save_model
 
 os.makedirs("artifacts", exist_ok=True)
 model = MLP(4, 2, hidden_dims=(32, 16), loss="cross_entropy",
@@ -550,7 +550,7 @@ format_grad_check(report) -> str
 - For `CrossEntropy`/`BinaryCrossEntropy`, provide targets the loss accepts (integer labels or soft targets for CE; `[0, 1]` targets for BCE).
 
 ```python
-from numpyforge import Sequential, Dense, ReLU, grad_check_layer, grad_check_model, format_grad_check
+from neuralpy import Sequential, Dense, ReLU, grad_check_layer, grad_check_model, format_grad_check
 
 x = np.random.default_rng(0).normal(size=(4, 3))
 layer = Dense(3, 4, seed=0)
@@ -567,7 +567,7 @@ assert rep["passed"], format_grad_check(rep)
 
 ## 7. Layers
 
-All layers live in `numpyforge.layers` and are re-exported at top level. Every layer inherits `Module`/`Layer` (registration, state, modes, config).
+All layers live in `neuralpy.layers` and are re-exported at top level. Every layer inherits `Module`/`Layer` (registration, state, modes, config).
 
 ### 7.1 Dense and activations
 
@@ -697,7 +697,7 @@ resolve_norm(norm, num_features)
 
 ## 8. Losses, regularizers and optimizers
 
-### 8.1 Losses (`numpyforge.losses`)
+### 8.1 Losses (`neuralpy.losses`)
 
 All losses subclass `Loss` and are callable as `loss(pred, target) -> (float, grad_pred)`; they validate shapes and raise `ValueError`/`TypeError` on invalid inputs (empty batches, wrong ranks, out-of-range labels).
 
@@ -746,7 +746,7 @@ l2_penalty(parameters, strength=1.0) -> float
 
 Functional helpers computing the penalties **without mutating gradients**. `Model.compile(..., l1=..., l2=...)` is the usual way to add weight penalties during training; `l1_penalty`/`l2_penalty` are useful for reporting.
 
-### 8.3 Optimizers (`numpyforge.optimizers`)
+### 8.3 Optimizers (`neuralpy.optimizers`)
 
 ```python
 Optimizer(lr=0.001, weight_decay=0.0)
@@ -767,7 +767,7 @@ Base class. Common methods (inherited by all optimizers):
 | `AdamW` | `AdamW(lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.01, amsgrad=False)` | Decoupled weight decay, applied directly to `decay=True` parameters. |
 
 - String aliases: `sgd`, `rmsprop`/`rms_prop`, `adam`, `adamw`.
-- **Legacy migration note:** legacy `Adam(weight_decay=...)` applied decoupled decay only to arrays named `"W"`. NumPyForge `Adam` applies L2 decay to all `decay=True` parameters; use `AdamW` for decoupled decay.
+- **Legacy migration note:** legacy `Adam(weight_decay=...)` applied decoupled decay only to arrays named `"W"`. NeuralPy `Adam` applies L2 decay to all `decay=True` parameters; use `AdamW` for decoupled decay.
 - Optimizer state is keyed by parameter name and saved in checkpoints/archives (when included).
 
 Gradient helpers:
@@ -796,7 +796,7 @@ resolve_optimizer(spec)     # Optimizer instance, registered string name, or cla
 
 ## 9. Initialization and low-level operations
 
-### 9.1 Weight initialization (`numpyforge.core.initialization`)
+### 9.1 Weight initialization (`neuralpy.core.initialization`)
 
 ```python
 KNOWN_INITS                       # canonical name -> initializer function mapping
@@ -812,17 +812,17 @@ initialize_weights(shape, init="he", rng=None, fan_in=None, fan_out=None,
   - `normal(shape, rng=None, std=0.01, mean=0.0, gain=1.0, ...)` and `uniform(shape, rng=None, limit=0.05, gain=1.0, ...)` are explicit-scale initializers.
   - `constant(shape, value=0.0, ...)`, `zeros`, `ones`.
   - `orthogonal` generates a (semi-)orthogonal matrix scaled by `gain`.
-- `initialize_weights` dispatches by canonical name; `scale` overrides the standard deviation/limit for normal/uniform-like initializers; `value` is used for constant initializers. `rng` defaults to NumPyForge's global RNG helper (`get_global_rng()`), and none of the functions mutate `rng` when an explicit generator is passed? They do consume it as expected.
+- `initialize_weights` dispatches by canonical name; `scale` overrides the standard deviation/limit for normal/uniform-like initializers; `value` is used for constant initializers. `rng` defaults to NeuralPy's global RNG helper (`get_global_rng()`), and none of the functions mutate `rng` when an explicit generator is passed? They do consume it as expected.
 
 ```python
 import numpy as np
-from numpyforge import KNOWN_INITS, initialize_weights, compute_fans
+from neuralpy import KNOWN_INITS, initialize_weights, compute_fans
 
 W = initialize_weights((4, 8), init="he", rng=np.random.default_rng(0))
 print(W.shape, compute_fans(W.shape))    # (4, 8) (4, 8)
 ```
 
-### 9.2 Operations (`numpyforge.core.operations`)
+### 9.2 Operations (`neuralpy.core.operations`)
 
 Dense-array primitives used by layers and available publicly:
 
@@ -844,7 +844,7 @@ conv2d_backward(grad, cache) -> (dx, dweight, dbias)
 
 ## 10. Built-in architectures
 
-All architectures live in `numpyforge.architectures` (and are re-exported at top level), subclass `Architecture(Model)` and accept the common training configuration:
+All architectures live in `neuralpy.architectures` (and are re-exported at top level), subclass `Architecture(Model)` and accept the common training configuration:
 
 - `loss=None`, `optimizer=None`, `lr=0.001`, `l1=0.0`, `l2=0.0`, `metrics=None`, `seed=None`, `name=None` (some subclasses forward `**kwargs`).
 - Each architecture has a default loss (MSE unless noted). When `loss` is supplied or defaulted, the architecture auto-compiles: an explicit optimizer instance is used as-is (retaining its own `lr`); a string optimizer (or the default `"adam"`) is constructed with the architecture's `lr`.
@@ -852,7 +852,7 @@ All architectures live in `numpyforge.architectures` (and are re-exported at top
 - Every architecture supports the `Model` API (`fit`, `predict`, `evaluate`, `summary`, `save`/`load`, `prune`, `state_dict`, etc.).
 
 ```python
-from numpyforge.architectures import create_architecture, list_architectures, get_architecture
+from neuralpy.architectures import create_architecture, list_architectures, get_architecture
 
 print(list_architectures())
 model = create_architecture("mlp", 4, 2, hidden_dims=(32, 16), seed=0)
@@ -879,7 +879,7 @@ MLP(input_dim, output_dim=None, hidden_dims=(128,), activation="relu", output_ac
 | `FullyConnectedRegressor(input_dim, output_dim=1, hidden_dims=(128, 64), activation="relu", output_activation=None, dropout=0.0, norm=None, init="he", loss=None, optimizer=None, lr=0.001, l1=0.0, l2=0.0, metrics=None, seed=None, name=None)` | MLP regressor; default loss MSE. |
 
 ```python
-from numpyforge import MLP, FullyConnectedClassifier
+from neuralpy import MLP, FullyConnectedClassifier
 
 clf = FullyConnectedClassifier(input_dim=4, num_classes=3, hidden_dims=(32,), seed=0)
 labels = clf.predict_classes(X_val, batch_size=64)   # argmax(logits)
@@ -898,7 +898,7 @@ Inputs are channels-last `(N, H, W, C)`; `input_shape` is `(H, W, C)`.
 | `ResidualConvBlock(in_channels, out_channels, kernel_size=3, stride=1, activation="relu", use_batchnorm=True, rng=None, seed=None)` | `Module` building block (not an `Architecture`/registry entry): `Conv2D → norm → activation → Conv2D → norm` plus shortcut; projection (`1×1` conv + norm) when shape/channel changes. | Not trainable on its own; compose it inside a `Model`/`Sequential`. |
 
 ```python
-from numpyforge import CNNClassifier
+from neuralpy import CNNClassifier
 
 model = CNNClassifier(input_shape=(8, 8, 1), num_classes=2, conv_channels=(8, 16),
                       kernel_size=3, pool_size=2, use_batchnorm=False,
@@ -951,7 +951,7 @@ VariationalAutoencoder(input_dim, encoder_dims=(128, 64), latent_dim=16, decoder
   - `forward(x, training=None)` → reconstruction of `x` (for training/eval); `evaluate(x, y=None, ...)`.
 
 ```python
-from numpyforge import Autoencoder, VariationalAutoencoder
+from neuralpy import Autoencoder, VariationalAutoencoder
 
 ae = Autoencoder(input_dim=8, encoder_dims=(16, 8), latent_dim=2,
                  loss="mse", optimizer="adam", lr=0.01, seed=0)
@@ -1031,7 +1031,7 @@ Registered names and aliases:
 
 ## 11. Mixture-of-Experts engine
 
-`numpyforge.moe` exposes the routing, dispatch, balancing, statistics and layer building blocks separately from the high-level architectures.
+`neuralpy.moe` exposes the routing, dispatch, balancing, statistics and layer building blocks separately from the high-level architectures.
 
 ### 11.1 Building blocks
 
@@ -1231,7 +1231,7 @@ Example:
 
 ```python
 import os
-from numpyforge import CSVLogger, EarlyStopping, ModelCheckpoint, StepLR
+from neuralpy import CSVLogger, EarlyStopping, ModelCheckpoint, StepLR
 
 os.makedirs("checkpoints", exist_ok=True)
 callbacks = [
@@ -1257,14 +1257,14 @@ load_training_checkpoint(path, model, optimizer=None, scheduler=None, callbacks=
                          load_optimizer=True, rng=None, strict=True) -> dict
 ```
 
-- Checkpoints are `.npz` archives with metadata `format == "numpyforge.checkpoint"` (and `format_version`, `epoch`, `history`, `model` metadata, `scheduler` state, callback states, `rng_state`, `extra`), model `state/...` arrays and flattened optimizer state (`opt/...`). Parent directories are created; `.npz` is appended when no suffix is given; non-`.npz` rejected.
+- Checkpoints are `.npz` archives with metadata `format == "neuralpy.checkpoint"` (and `format_version`, `epoch`, `history`, `model` metadata, `scheduler` state, callback states, `rng_state`, `extra`), model `state/...` arrays and flattened optimizer state (`opt/...`). Parent directories are created; `.npz` is appended when no suffix is given; non-`.npz` rejected.
 - `optimizer` defaults to `model.optimizer`; `include_optimizer=False` omits optimizer state.
 - `save_training_checkpoint` stores scalar callback state from callbacks implementing `get_checkpoint_state()`, together with the callback index and class name.
 - `load_training_checkpoint` requires the checkpoint format, loads model weights (masks authoritative via the same state loader), optionally optimizer state (raises on optimizer class mismatch), restores scheduler state, restores callbacks **by index and class name** (a callback receives state only if a callback of the same class name sits at that index and implements `set_checkpoint_state`), and restores RNG state when an `rng` generator is supplied and state exists.
 - Returns `{"epoch": int, "history": dict, "extra": dict, "meta": dict, "callbacks_restored": list_of_class_names}`.
 
 ```python
-from numpyforge import Trainer
+from neuralpy import Trainer
 
 trainer = Trainer(model, epochs=50, batch_size=32, validation_data=(X_val, y_val),
                   checkpoint_dir="checkpoints", checkpoint_every=5, verbose=1, seed=0)
@@ -1383,7 +1383,7 @@ DataLoader(dataset, batch_size=32, shuffle=False, drop_last=False, seed=None, co
 - `fit` and `Trainer` do **not** accept a `DataLoader`: iterate manually and call `model.train_step(xb, yb)`, or write your own loop that uses `model.loss_and_gradients`/`optimizer.step`.
 
 ```python
-from numpyforge.data import ArrayDataset, DataLoader
+from neuralpy.data import ArrayDataset, DataLoader
 
 loader = DataLoader(ArrayDataset(X_train, y_train), batch_size=32,
                     shuffle=True, drop_last=False, seed=0)
@@ -1419,7 +1419,7 @@ Feature and label transformers:
 
 ```python
 import numpy as np
-from numpyforge.data import LabelEncoder, OneHotEncoder, StandardScaler
+from neuralpy.data import LabelEncoder, OneHotEncoder, StandardScaler
 
 scaler = StandardScaler().fit(X_tr)
 X_tr_s, X_te_s = scaler.transform(X_tr), scaler.transform(X_te)
@@ -1442,7 +1442,7 @@ compute_class_weights(y, num_classes=None, normalize=True) -> np.ndarray
 
 ### 13.4 Image and batch augmentation
 
-All augmentation helpers expect channels-last images `(N, H, W, C)` (converted to float if needed). With `labels` given they return `(images, labels)`; otherwise just `images`. `rng` defaults to the global NumPyForge RNG if omitted.
+All augmentation helpers expect channels-last images `(N, H, W, C)` (converted to float if needed). With `labels` given they return `(images, labels)`; otherwise just `images`. `rng` defaults to the global NeuralPy RNG if omitted.
 
 ```python
 random_horizontal_flip(images, labels=None, p=0.5, rng=None)
@@ -1462,7 +1462,7 @@ augment_batch(images, labels=None, horizontal_flip=0.0, max_shift=0, noise_std=0
 
 ## 14. Parallel execution
 
-`numpyforge.parallel` provides backend pools plus three facades. All backends preserve input order and support context-manager use; using a backend after `close()` raises `RuntimeError`.
+`neuralpy.parallel` provides backend pools plus three facades. All backends preserve input order and support context-manager use; using a backend after `close()` raises `RuntimeError`.
 
 ### 14.1 Backends
 
@@ -1481,7 +1481,7 @@ default_num_workers(num_workers=None) -> int
 - `backend.execute(fn, items)` applies `fn` to each item and returns results in input order. `SequentialBackend` has no pool; thread/process pools are persistent until `close()`/context exit.
 
 ```python
-from numpyforge.parallel import make_backend
+from neuralpy.parallel import make_backend
 
 with make_backend("thread", num_workers=2) as backend:
     results = backend.execute(len, [[1, 2], [3], []])   # [2, 1, 0]
@@ -1505,8 +1505,8 @@ DataParallelRunner(model, num_workers=None, backend="thread")
 **Parity caveats.** Exact parity with single-process training is only expected for sample-decomposable deterministic objectives (verified for MSE and cross-entropy MLPs with/without L1/L2). BatchNorm running-stat updates, dropout/VAE randomness, and MoE auxiliary losses computed on replicas are not synchronised back to the master, so such models can diverge. Thread replicas must be `copy.deepcopy`-able; process mode requires picklable models under spawn and adds startup/per-batch serialization overhead.
 
 ```python
-from numpyforge import MLP
-from numpyforge.parallel import DataParallelRunner
+from neuralpy import MLP
+from neuralpy.parallel import DataParallelRunner
 
 model = MLP(16, 3, hidden_dims=(48, 24), loss="mse", optimizer="adam", lr=0.005, seed=0)
 with DataParallelRunner(model, num_workers=2, backend="thread") as runner:
@@ -1524,7 +1524,7 @@ InferenceParallel(model, num_workers=None, backend="thread")
 - Context-manager support and `close()`.
 
 ```python
-from numpyforge.parallel import InferenceParallel
+from neuralpy.parallel import InferenceParallel
 
 with InferenceParallel(model, num_workers=2, backend="thread") as parallel:
     predictions = parallel.predict(X_test, batch_size=128)
@@ -1542,8 +1542,8 @@ ExpertParallelExecutor(num_workers=None, backend="thread")
 - Context-manager support and `close()`.
 
 ```python
-from numpyforge import SparseMoE
-from numpyforge.parallel import ExpertParallelExecutor
+from neuralpy import SparseMoE
+from neuralpy.parallel import ExpertParallelExecutor
 
 with ExpertParallelExecutor(num_workers=2, backend="thread") as executor:
     model = SparseMoE(8, 4, num_experts=4, top_k=2, hidden_dims=(32,),
@@ -1579,8 +1579,8 @@ pruning_statistics(model) -> dict
 - `pruning_statistics(model)` returns keys: `parameter_sparsity` (zero fraction over all parameters), `zero_elements`, `total_elements`, `mask_sparsity` (masked fraction among masked tensors), `masked_elements`, `masked_parameters`, `per_parameter` (dict keyed by parameter name with `shape`, `size`, `sparsity`, `masked_fraction`, and `has_mask`). `apply_pruning`/`prune_model`/`model.prune` augment those statistics with `pruned_parameters` (list of names), `target_count`, `amount`, and `dim`.
 
 ```python
-from numpyforge import MLP
-from numpyforge.utils import clear_parameter_mask, pruning_statistics
+from neuralpy import MLP
+from neuralpy.utils import clear_parameter_mask, pruning_statistics
 
 model = MLP(12, 2, hidden_dims=(64, 32), loss="mse", optimizer="adam", seed=0)
 model.fit(X_train, y_train, epochs=12, batch_size=32, verbose=0)
@@ -1612,7 +1612,7 @@ estimate_quantized_size(model, bits=8, per_channel=True, symmetric=False) -> dic
 - There is no quantization-aware training (QAT). `quantize_tensor` provides actual integer codes/scale/zero-point for offline analysis.
 
 ```python
-from numpyforge.utils import (
+from neuralpy.utils import (
     dequantize, estimate_quantized_size, fake_quantize_parameter,
     quantize_model, quantize_tensor,
 )
@@ -1665,7 +1665,7 @@ restore_model_state(model, snapshot) -> None
 - `benchmark_model` returns `{"model", "params", "trainable_params", "memory_bytes", "forward", "inference"}` and, when `y` is given (or the model is self-supervised) and the model is compiled, adds `"forward_backward"` and `"training_step"` dicts. Each timing entry is `TimingResult.to_dict()`.
 
 ```python
-from numpyforge.profiling import benchmark_model
+from neuralpy.profiling import benchmark_model
 
 bench = benchmark_model(model, X_test, y_test, repeats=5, warmup=1, batch_size=64)
 print(bench["forward"]["mean_ms"], bench["inference"]["mean_ms"])
@@ -1691,7 +1691,7 @@ MemoryTracker()
 - `MemoryTracker()` takes **no constructor arguments** (the `enabled` attribute defaults to `True` and can be set to `False` on an instance). It is a `tracemalloc` context manager; after exit, attributes `before_bytes`, `current_bytes`, `peak_bytes`, `delta_bytes`, `delta_peak_bytes` hold byte counts, and `to_dict()` additionally provides `delta_mb`, `delta_peak_mb`. If tracing was already active, it resets peak instead of starting/stopping tracemalloc; nested contexts behave accordingly.
 
 ```python
-from numpyforge.profiling import (
+from neuralpy.profiling import (
     MemoryTracker, estimate_training_memory, parameter_memory,
 )
 
@@ -1724,7 +1724,7 @@ Profiler(model)
 - `report` returns `model`, `params`, `trainable_params`, `parameter_memory`, `estimated_training_memory`, `forward`, `inference`; if `include_training=True` and `y` is given and the model is compiled it adds `forward_backward` and `training_step`; if `include_layers=True` it adds `layers` (list of LayerProfile dicts) or, when per-layer profiling is unsupported, `{"layers": {"error": "..."}}` instead of raising.
 
 ```python
-from numpyforge.profiling import Profiler, format_layer_profiles
+from neuralpy.profiling import Profiler, format_layer_profiles
 
 profiler = Profiler(model)
 report = profiler.report(X_test, y_test, repeats=3, warmup=1, batch_size=64, include_layers=True)
@@ -1732,7 +1732,7 @@ print(report["params"], report["estimated_training_memory"]["total_bytes"])
 if isinstance(report.get("layers"), list):
     print(report["layers"][0]["mean_ms"])
 
-if isinstance(getattr(model, "layers", None), __import__("numpyforge").ModuleList):
+if isinstance(getattr(model, "layers", None), __import__("neuralpy").ModuleList):
     profiles = profiler.profile_layers(X_test[:32], repeats=3, warmup=1)
     print(format_layer_profiles(profiles))
 ```
@@ -1741,7 +1741,7 @@ if isinstance(getattr(model, "layers", None), __import__("numpyforge").ModuleLis
 
 ## 17. Utilities: validation, RNG and logging
 
-### 17.1 Validation helpers (`numpyforge.utils.validation`)
+### 17.1 Validation helpers (`neuralpy.utils.validation`)
 
 ```python
 check_array(x, name="input", ndim=None, dtype=float) -> np.ndarray
@@ -1758,7 +1758,7 @@ check_same_shape(a, b, name_a="a", name_b="b") -> None
 - `check_probability`: enforces `[0, 1]` (or `[0, 1)` with `allow_one=False`), rejects non-finite values.
 - `check_same_shape`: raises `ValueError` with both names when shapes differ.
 
-### 17.2 Random number helpers (`numpyforge.utils.random`)
+### 17.2 Random number helpers (`neuralpy.utils.random`)
 
 ```python
 get_global_rng() -> np.random.Generator
@@ -1766,20 +1766,20 @@ get_rng(seed=None) -> np.random.Generator
 set_seed(seed=None) -> np.random.Generator
 ```
 
-- `get_global_rng()` returns NumPyForge's shared `Generator` used as the default when modules/initializers/augmentations receive neither `rng` nor `seed`.
+- `get_global_rng()` returns NeuralPy's shared `Generator` used as the default when modules/initializers/augmentations receive neither `rng` nor `seed`.
 - `get_rng(seed=None)` always returns a **new** `np.random.default_rng(seed)` generator (`seed=None` gives a fresh unseeded generator; it does not return the global RNG).
 - `set_seed(seed=None)` replaces/seeds the global RNG and returns it.
 - Layers/constructors that accept both `rng=` and `seed=` create a private generator from `seed` when given (or use `rng` directly); otherwise they consult the global RNG.
 
-### 17.3 Logging (`numpyforge.utils.logging`)
+### 17.3 Logging (`neuralpy.utils.logging`)
 
 ```python
-logger                         # NumPyForge's module-level logging.Logger
+logger                         # NeuralPy's module-level logging.Logger
 get_logger(name=None) -> logging.Logger
 set_log_level(level) -> None
 ```
 
-- `get_logger(name)` returns the NumPyForge logger (or a child logger under it when `name` is supplied); `set_log_level(level)` sets the logger's level (accepts standard `logging` levels/strings such as `"DEBUG"`, `"INFO"`, `"WARNING"`). `logger` is the package logger object. Logging is opt-in; the library does not spam the root logger by default.
+- `get_logger(name)` returns the NeuralPy logger (or a child logger under it when `name` is supplied); `set_log_level(level)` sets the logger's level (accepts standard `logging` levels/strings such as `"DEBUG"`, `"INFO"`, `"WARNING"`). `logger` is the package logger object. Logging is opt-in; the library does not spam the root logger by default.
 
 ### 17.4 Inspection helpers
 
@@ -1792,7 +1792,7 @@ set_log_level(level) -> None
 
 ## 18. Reproducibility
 
-- **Weight initialisation:** pass `seed=` (or an explicit `rng=` `Generator`) to model/layer/architecture constructors. Each module owns a private RNG stream. For a whole model, `model.seed(seed)` reseeds every module's RNG and returns the model. `numpyforge.set_seed(seed)` resets only the global RNG helper used when no explicit RNG is supplied.
+- **Weight initialisation:** pass `seed=` (or an explicit `rng=` `Generator`) to model/layer/architecture constructors. Each module owns a private RNG stream. For a whole model, `model.seed(seed)` reseeds every module's RNG and returns the model. `neuralpy.set_seed(seed)` resets only the global RNG helper used when no explicit RNG is supplied.
 - **Shuffling and splits:** `fit(..., seed=...)` seeds the trainer's batch-shuffling/validation-split RNG; `ArrayDataset.split(..., seed=...)`, `train_test_split(..., seed=...)` and `DataLoader(..., seed=...)` seed their respective shuffles/splits. Augmentations accept `rng=` (or use the global RNG).
 - **Stochastic layers:** `Dropout`, `DenoisingAutoencoder`, `VariationalAutoencoder` and `MultiHeadAttention` dropout consume their module RNG streams. Create one model per experiment or reseed with `model.seed(...)` before repeating a run.
 - **Checkpoints:** training checkpoints store the trainer RNG state and restore it when loaded with the trainer's RNG (via `Trainer`/`load_training_checkpoint(..., rng=...)`), along with model/optimizer/scheduler state and callback scalar state, enabling exact resume for deterministic single-process runs. RNG streams are not stored in model weight archives (`save_model`); store your seed separately for reproducible re-creation.
@@ -1800,8 +1800,8 @@ set_log_level(level) -> None
 
 ```python
 import numpy as np
-import numpyforge as nf
-from numpyforge import MLP
+import neuralpy as nf
+from neuralpy import MLP
 
 nf.set_seed(0)                      # global RNG used by unseeded helpers
 rng = np.random.default_rng(0)
@@ -1831,7 +1831,7 @@ Build the matching legacy architecture as a `NeuralNetwork` and call `model.load
 
 ```python
 import numpy as np
-from numpyforge import Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU
+from neuralpy import Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU
 
 model = NeuralNetwork(
     [
@@ -1856,14 +1856,14 @@ Key points:
 - `NeuralNetwork(layers, loss=...)` defaults to `Adam()` when no optimizer is given; `NeuralNetwork(layers)` without a loss stays uncompiled. `predict` returns raw logits, never softmax.
 - Legacy archives use keys `0_W`, `0_b`, `0_gamma`, `0_beta`, `0_mean`, `0_var` (layer-indexed). `load_model_weights`/`model.load` map them to the corresponding module parameters/buffers (e.g. `layers.<idx>.<name>`). Shape mismatches and unexpected keys raise clear errors.
 - `load_model("legacy/iris_model.npz")` raises `ValueError`: legacy archives have no `__meta__` metadata/config, so the class cannot be reconstructed. Use `model.load(...)` / `load_model_weights(...)`.
-- `examples/iris_legacy.py` compares NumPyForge against `legacy/neural_network.py` and reports `max |numpyforge - legacy| logits = 0.000e+00`.
-- Legacy `Adam(weight_decay=...)` applied decoupled decay only to parameters named `"W"`. NumPyForge `Adam` applies L2 decay through gradients to all `decay=True` parameters; use `AdamW` when you want decoupled decay for a migrated model.
+- `examples/iris_legacy.py` compares NeuralPy against `legacy/neural_network.py` and reports `max |neuralpy - legacy| logits = 0.000e+00`.
+- Legacy `Adam(weight_decay=...)` applied decoupled decay only to parameters named `"W"`. NeuralPy `Adam` applies L2 decay through gradients to all `decay=True` parameters; use `AdamW` when you want decoupled decay for a migrated model.
 
 ### Differences and bug fixes in the new implementation
 
-The legacy files were intentionally left unchanged. NumPyForge fixes these issues:
+The legacy files were intentionally left unchanged. NeuralPy fixes these issues:
 
-| Original behaviour | Issue | NumPyForge |
+| Original behaviour | Issue | NeuralPy |
 | --- | --- | --- |
 | One module-global RNG for initialisers and dropout | Model creation order changes weights; no independent seeding | Per-module RNGs, explicit `seed=`/`rng=`, `set_seed` helper |
 | Gradients overwritten on backward; no zeroing step | No accumulation; stale gradients linger | `Parameter.grad` accumulates; `zero_grad()`; trainer handles it |
@@ -1890,7 +1890,7 @@ python examples/iris_legacy.py
 
 | Script | Demonstrates | Reference output in this repository |
 | --- | --- | --- |
-| `iris_legacy.py` | Loading `legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`; exact comparison with `legacy/neural_network.py`. | `Max |numpyforge - legacy| logits: 0.000e+00` |
+| `iris_legacy.py` | Loading `legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`; exact comparison with `legacy/neural_network.py`. | `Max |neuralpy - legacy| logits: 0.000e+00` |
 | `regression_mlp.py` | `MLP` regression with validation, `EarlyStopping`, `StepLR`, `CSVLogger`, save/load round-trip. | Validation RMSE 0.0839; reloaded predictions match. |
 | `classification_mlp.py` | `Sequential` Dense/BatchNorm/Dropout classifier, stratified split, confusion matrix and macro metrics. | Test accuracy 1.0000. |
 | `cnn_demo.py` | `CNNClassifier` on synthetic channels-last brightness-pattern images. | Test accuracy 1.0000 after 8 epochs. |
@@ -1934,7 +1934,7 @@ Additional API-level caveats worth remembering:
 
 ## 22. Troubleshooting and FAQ
 
-**`ModuleNotFoundError: No module named 'numpyforge'` when running an example from another directory.**  
+**`ModuleNotFoundError: No module named 'neuralpy'` when running an example from another directory.**
 Install the package (`pip install -e .` or `pip install .`) or run from the repository root. Repository example scripts insert the project root into `sys.path`.
 
 **`TypeError: callbacks must be Callback instances, got type` (or similar).**  
@@ -2007,55 +2007,55 @@ The dataset had no targets (`ArrayDataset(X)`/plain ndarray). Use `DataLoader((X
 The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or soft targets `(N, C)` with rows summing to 1). Check the final `Dense` output size and do not include `Softmax` before the loss.
 
 **Where are training checkpoints vs model archives?**  
-`Model.save`/`save_model`/`ModelCheckpoint` save **model archives** (metadata config + weights + masks + optional optimizer) that `load_model` can reconstruct. `Trainer.save_checkpoint`, `save_training_checkpoint`, `CheckpointManager`, `BestModelCheckpoint` save **training checkpoints** (also epoch, history, scheduler, callback scalars, RNG and `format="numpyforge.checkpoint"`). Use `load_training_checkpoint`/`Trainer.resume_from` for the latter.
+`Model.save`/`save_model`/`ModelCheckpoint` save **model archives** (metadata config + weights + masks + optional optimizer) that `load_model` can reconstruct. `Trainer.save_checkpoint`, `save_training_checkpoint`, `CheckpointManager`, `BestModelCheckpoint` save **training checkpoints** (also epoch, history, scheduler, callback scalars, RNG and `format="neuralpy.checkpoint"`). Use `load_training_checkpoint`/`Trainer.resume_from` for the latter.
 
 ---
 
 ## 23. Complete public API index (249 exports)
 
-`numpyforge.__all__` contains 249 names: `__version__` plus 248 names re-exported from the sub-packages below. Every name listed is available both from its sub-package and at the top level (`import numpyforge as nf; nf.<name>`).
+`neuralpy.__all__` contains 249 names: `__version__` plus 248 names re-exported from the sub-packages below. Every name listed is available both from its sub-package and at the top level (`import neuralpy as nf; nf.<name>`).
 
-### `numpyforge.core` — 42 names
+### `neuralpy.core` — 42 names
 
 `Module`, `Layer`, `ModuleList`, `Model`, `Sequential`, `NeuralNetwork`, `Parameter`, `save_model`, `load_model`, `load_model_weights`, `grad_check_layer`, `grad_check_model`, `numerical_gradient`, `format_grad_check`, `layer_to_config`, `layer_from_config`, `layers_from_config`, `KNOWN_INITS`, `initialize_weights`, `compute_fans`, `resolve_init_name`, `xavier_normal`, `xavier_uniform`, `he_normal`, `he_uniform`, `lecun_normal`, `lecun_uniform`, `orthogonal`, `zeros`, `ones`, `constant`, `normal`, `uniform`, `sigmoid`, `softmax`, `log_softmax`, `one_hot`, `im2col`, `col2im`, `conv_output_size`, `conv2d_forward`, `conv2d_backward`.
 
-### `numpyforge.layers` — 23 names
+### `neuralpy.layers` — 23 names
 
 `Dense`, `ReLU`, `LeakyReLU`, `Sigmoid`, `Tanh`, `Softmax`, `GELU`, `Identity`, `get_activation`, `Dropout`, `BatchNorm`, `LayerNorm`, `Flatten`, `Conv2D`, `MaxPool2D`, `AvgPool2D`, `GlobalAveragePooling2D`, `Embedding`, `MultiHeadAttention`, `TransformerBlock`, `Residual`, `ResidualMLPBlock`, `resolve_norm`.
 
-### `numpyforge.losses` — 15 names
+### `neuralpy.losses` — 15 names
 
 `Loss`, `MSE`, `MAE`, `Huber`, `CrossEntropy`, `BinaryCrossEntropy`, `L1Regularizer`, `L2Regularizer`, `WeightDecay`, `register_loss`, `list_losses`, `get_loss`, `resolve_loss`, `l1_penalty`, `l2_penalty`.
 
-### `numpyforge.optimizers` — 12 names
+### `neuralpy.optimizers` — 12 names
 
 `Optimizer`, `SGD`, `RMSProp`, `Adam`, `AdamW`, `clip_grad_norm_`, `clip_grad_value_`, `compute_grad_norm`, `register_optimizer`, `list_optimizers`, `get_optimizer`, `resolve_optimizer`.
 
-### `numpyforge.architectures` — 26 names
+### `neuralpy.architectures` — 26 names
 
 `Architecture`, `MLP`, `DeepMLP`, `WideMLP`, `ResidualMLP`, `FullyConnectedClassifier`, `FullyConnectedRegressor`, `BasicCNN`, `DeepCNN`, `ResNetCNN`, `CNNClassifier`, `ResidualConvBlock`, `Autoencoder`, `DenoisingAutoencoder`, `VariationalAutoencoder`, `DenseMoE`, `SparseMoE`, `Top1MoE`, `Top2MoE`, `ResidualMoE`, `HierarchicalMoE`, `CNNMoE`, `register_architecture`, `get_architecture`, `list_architectures`, `create_architecture`.
 
-### `numpyforge.moe` — 29 names
+### `neuralpy.moe` — 29 names
 
 `Router`, `Expert`, `build_expert_factory`, `MoELayer`, `group_assignments`, `sparse_dispatch_forward`, `sparse_dispatch_backward`, `dense_dispatch_forward`, `dense_dispatch_backward`, `assignment_counts`, `load_balancing_loss`, `load_balancing_grad`, `router_entropy`, `router_confidence`, `top_k_routing`, `top1_routing`, `top2_routing`, `normalize_gates`, `gate_grad_to_raw_grad`, `soft_routing`, `route`, `expert_load`, `expert_utilization`, `load_imbalance`, `normalized_mutual_information`, `expert_specialization`, `routing_statistics`, `token_specialization_split`, `routing_visualization_data`.
 
-### `numpyforge.training` — 31 names
+### `neuralpy.training` — 31 names
 
 `Trainer`, `History`, `Callback`, `LambdaCallback`, `ModelCheckpoint`, `CSVLogger`, `BatchProgressCallback`, `CheckpointManager`, `BestModelCheckpoint`, `save_training_checkpoint`, `load_training_checkpoint`, `EarlyStopping`, `LRScheduler`, `StepLR`, `ExponentialLR`, `CosineAnnealingLR`, `ReduceLROnPlateau`, `WarmupLR`, `Metric`, `Accuracy`, `BinaryAccuracy`, `MeanSquaredError`, `MeanAbsoluteError`, `R2Score`, `accuracy_score`, `confusion_matrix`, `precision_recall_f1`, `get_metric`, `default_metrics_for_loss`, `compute_metrics`, `evaluate_predictions`.
 
-### `numpyforge.parallel` — 10 names
+### `neuralpy.parallel` — 10 names
 
 `Backend`, `SequentialBackend`, `ThreadBackend`, `MultiprocessingBackend`, `make_backend`, `default_num_workers`, `DataParallelRunner`, `InferenceParallel`, `ExpertParallelExecutor`, `shard_indices`.
 
-### `numpyforge.data` — 18 names
+### `neuralpy.data` — 18 names
 
 `Dataset`, `ArrayDataset`, `Subset`, `CSVDataset`, `load_csv`, `DataLoader`, `StandardScaler`, `MinMaxScaler`, `LabelEncoder`, `OneHotEncoder`, `Normalizer`, `compute_class_weights`, `train_test_split`, `random_horizontal_flip`, `random_translate`, `gaussian_noise`, `mixup`, `augment_batch`.
 
-### `numpyforge.profiling` — 18 names
+### `neuralpy.profiling` — 18 names
 
 `TimingResult`, `time_function`, `benchmark_forward`, `benchmark_inference`, `benchmark_forward_backward`, `benchmark_training_step`, `benchmark_model`, `parameter_memory`, `buffer_memory`, `gradient_memory`, `optimizer_state_memory`, `estimate_training_memory`, `MemoryTracker`, `Profiler`, `LayerProfile`, `format_layer_profiles`, `snapshot_model_state`, `restore_model_state`.
 
-### `numpyforge.utils` — 24 names
+### `neuralpy.utils` — 24 names
 
 `get_global_rng`, `get_rng`, `set_seed`, `get_logger`, `compute_mask`, `set_parameter_mask`, `clear_parameter_mask`, `prune_parameter`, `apply_pruning`, `prune_model`, `pruning_statistics`, `quantize_tensor`, `dequantize`, `fake_quantize_parameter`, `quantize_model`, `estimate_quantized_size`, `check_array`, `check_finite`, `check_int`, `check_positive_int`, `check_probability`, `check_same_shape`, `logger`, `set_log_level`.
 
@@ -2063,19 +2063,19 @@ The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or 
 
 | Component | Count |
 | --- | ---: |
-| `numpyforge.core` | 42 |
-| `numpyforge.layers` | 23 |
-| `numpyforge.losses` | 15 |
-| `numpyforge.optimizers` | 12 |
-| `numpyforge.architectures` | 26 |
-| `numpyforge.moe` | 29 |
-| `numpyforge.training` | 31 |
-| `numpyforge.parallel` | 10 |
-| `numpyforge.data` | 18 |
-| `numpyforge.profiling` | 18 |
-| `numpyforge.utils` | 24 |
+| `neuralpy.core` | 42 |
+| `neuralpy.layers` | 23 |
+| `neuralpy.losses` | 15 |
+| `neuralpy.optimizers` | 12 |
+| `neuralpy.architectures` | 26 |
+| `neuralpy.moe` | 29 |
+| `neuralpy.training` | 31 |
+| `neuralpy.parallel` | 10 |
+| `neuralpy.data` | 18 |
+| `neuralpy.profiling` | 18 |
+| `neuralpy.utils` | 24 |
 | `__version__` | 1 |
-| **Total `numpyforge.__all__`** | **249** |
+| **Total `neuralpy.__all__`** | **249** |
 
 ---
 
@@ -2091,7 +2091,7 @@ The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or 
 - `tests/` — pytest suite (core, layers, losses/optimizers, training, architectures, MoE, data, parallel, utils, profiling, packaging); run with `.venv/bin/python -m pytest tests -q`.
 - `benchmarks/` — reproducible benchmark scripts (`run_all.py`, `bench_parallel.py`, `bench_moe.py`, `bench_pytorch_baseline.py`).
 
-For any conflict between this guide, `README.md`, `docs/`, and the package source, the source in `numpyforge/` is authoritative; this guide was written to match it.
+For any conflict between this guide, `README.md`, `docs/`, and the package source, the source in `neuralpy/` is authoritative; this guide was written to match it.
 
 
 

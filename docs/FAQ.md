@@ -17,8 +17,8 @@ The package declares Python `>=3.9` (classifiers list 3.9–3.14) and
 executed with Python 3.14.4 and NumPy 2.5.5; older versions are syntax-checked
 but were not run here.
 
-**What license is NumPyForge under?**
-MIT — see [`LICENSE`](../LICENSE). Copyright (c) 2026 NumPyForge Contributors.
+**What license is NeuralPy under?**
+MIT — see [`LICENSE`](../LICENSE). Copyright (c) 2026 NeuralPy Contributors.
 
 **How do I run the tests and benchmarks?**
 Run the test suite with `python -m pytest tests -q` and the benchmarks with
@@ -27,7 +27,7 @@ Run the test suite with `python -m pytest tests -q` and the benchmarks with
 ## Models and training
 
 **Why does `model.predict` return logits instead of probabilities?**
-This matches NumPyForge's documented convention (and the legacy behaviour).
+This matches NeuralPy's documented convention (and the legacy behaviour).
 Classification losses take raw logits, so `predict` returns raw logits too.
 Apply `Softmax()(logits, training=False)` for class probabilities, then
 `argmax` for labels.
@@ -72,7 +72,7 @@ attributes of a `Module`. Use `ModuleList` for lists of child modules, or
 ## Saving and loading
 
 **How do I save and load a model?**
-NumPyForge uses `.npz` archives (no pickle):
+NeuralPy uses `.npz` archives (no pickle):
 
 ```python
 model.save("model.npz")
@@ -131,14 +131,14 @@ Plain `SGD` without momentum allocates no state arrays, and
 
 ## Packaging
 
-**`ModuleNotFoundError: No module named 'numpyforge'` when running an example.**
+**`ModuleNotFoundError: No module named 'neuralpy'` when running an example.**
 Install the package (`pip install -e .` or `pip install .`) or run scripts from
 the repository root. The example scripts insert the project root into
 `sys.path`, so they also work when invoked directly from the root.
 
 **What do `python -m build` produce?**
-`dist/numpyforge-1.0.0-py3-none-any.whl` (pure Python) and
-`dist/numpyforge-1.0.0.tar.gz`. See
+`dist/neuralpy-1.0.0-py3-none-any.whl` (pure Python) and
+`dist/neuralpy-1.0.0.tar.gz`. See
 [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md).
 
 ## Contributing

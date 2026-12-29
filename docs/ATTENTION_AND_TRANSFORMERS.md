@@ -1,7 +1,7 @@
 # Attention and Transformers
 
-NumPyForge provides multi-head **self-attention** and a pre-norm transformer
-encoder block in `numpyforge/layers/attention.py`. There is no built-in
+NeuralPy provides multi-head **self-attention** and a pre-norm transformer
+encoder block in `neuralpy/layers/attention.py`. There is no built-in
 positional-encoding layer, tokenizer, cross-attention or decoder block; models
 are assembled from `Embedding`, attention/transformer layers and dense heads.
 
@@ -13,7 +13,7 @@ See also: [Layers](LAYERS.md), [CNN Guide](CNN_GUIDE.md), [Training Guide](TRAIN
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 rng = np.random.default_rng(0)
 x = rng.normal(size=(2, 5, 16))          # (batch, seq, embed_dim)
@@ -121,7 +121,7 @@ print(out.shape)                         # (2, 5, 16)
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 rng = np.random.default_rng(0)
 tokens = rng.integers(0, 50, size=(16, 8))       # batch=16, seq=8

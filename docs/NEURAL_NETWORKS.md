@@ -1,6 +1,6 @@
-# Neural Networks in NumPyForge
+# Neural Networks in NeuralPy
 
-NumPyForge builds neural networks from explicit `Module` objects that each
+NeuralPy builds neural networks from explicit `Module` objects that each
 implement a NumPy `forward` and a hand-written `backward`. There is **no
 automatic differentiation engine**: gradients are derived analytically per
 layer and verified against finite differences in the test-suite. This page
@@ -13,7 +13,7 @@ See also: [Mathematical Foundations](MATHEMATICAL_FOUNDATIONS.md),
 
 ## The object model
 
-A `Module` (`numpyforge/core/layer.py`) is a container of:
+A `Module` (`neuralpy/core/layer.py`) is a container of:
 
 - **parameters** — `Parameter` objects assigned as attributes; registering is
   automatic. Names follow the attribute path, e.g. `layers.0.W`.
@@ -25,7 +25,7 @@ A `Module` (`numpyforge/core/layer.py`) is a container of:
 modules pass the resolved `training` flag down to their children, so
 `model(x, training=True)` works even when the model flag is `eval`.
 
-`Model` (`numpyforge/core/model.py`) extends `Module` with a loss, an
+`Model` (`neuralpy/core/model.py`) extends `Module` with a loss, an
 optimizer, metrics and L1/L2 strengths, configured through `compile`.
 
 `Sequential(layers=None, loss=None, optimizer=None, name=None)` is a linear
@@ -46,7 +46,7 @@ scales and embeddings use `decay=False`.
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 layer = nf.Dense(4, 3)
 x = np.ones((2, 4))
@@ -60,7 +60,7 @@ print(layer.b.grad.shape)          # (3,)
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 model = nf.Sequential([
     nf.Dense(4, 16, init="he"),

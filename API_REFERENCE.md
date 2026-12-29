@@ -1,7 +1,7 @@
-# NumPyForge API Reference
+# NeuralPy API Reference
 
-All names listed below are importable from the top-level `numpyforge` package
-(`import numpyforge as nf`) and from their sub-package. Version: `1.0.0`.
+All names listed below are importable from the top-level `neuralpy` package
+(`import neuralpy as nf`) and from their sub-package. Version: `1.0.0`.
 
 This is the task-level reference. For per-parameter details and edge cases see
 the exhaustive [docs/api_reference.md](docs/api_reference.md), the
@@ -10,7 +10,7 @@ the primary parameters; defaults matter.
 
 ---
 
-## Core (`numpyforge.core`)
+## Core (`neuralpy.core`)
 
 ### Parameters and modules
 
@@ -80,7 +80,7 @@ forward/backward finite-difference disagreement and excluded from failures.
 
 ---
 
-## Layers (`numpyforge.layers`)
+## Layers (`neuralpy.layers`)
 
 `Dense`, `ReLU`, `LeakyReLU`, `Sigmoid`, `Tanh`, `Softmax`, `GELU`, `Identity`,
 `get_activation`, `Dropout`, `BatchNorm`, `LayerNorm`, `Flatten`, `Conv2D`,
@@ -95,7 +95,7 @@ All are `Module` subclasses exposing `forward(x, training=None)`,
 
 ---
 
-## Losses (`numpyforge.losses`)
+## Losses (`neuralpy.losses`)
 
 `Loss`, `MSE`, `MAE`, `Huber(delta=1.0)`, `CrossEntropy(label_smoothing=0.0,
 class_weights=None, ignore_index=None)`, `BinaryCrossEntropy`,
@@ -107,7 +107,7 @@ raw logits. See [docs/LOSS_FUNCTIONS.md](docs/LOSS_FUNCTIONS.md).
 
 ---
 
-## Optimizers (`numpyforge.optimizers`)
+## Optimizers (`neuralpy.optimizers`)
 
 `Optimizer`, `SGD`, `RMSProp`, `Adam`, `AdamW`, `clip_grad_norm_`,
 `clip_grad_value_`, `compute_grad_norm`, `register_optimizer`,
@@ -119,7 +119,7 @@ memory estimation. See [docs/OPTIMIZERS.md](docs/OPTIMIZERS.md).
 
 ---
 
-## Architectures (`numpyforge.architectures`)
+## Architectures (`neuralpy.architectures`)
 
 - MLP: `MLP`, `DeepMLP`, `WideMLP`, `ResidualMLP`,
   `FullyConnectedClassifier`, `FullyConnectedRegressor`.
@@ -136,7 +136,7 @@ See [docs/NEURAL_NETWORKS.md](docs/NEURAL_NETWORKS.md).
 
 ---
 
-## Mixture of Experts (`numpyforge.moe`)
+## Mixture of Experts (`neuralpy.moe`)
 
 - Modules: `Router`, `Expert(..., rng=None, seed=None)`, `build_expert_factory`,
   `MoELayer`.
@@ -155,7 +155,7 @@ See [docs/MOE_GUIDE.md](docs/MOE_GUIDE.md).
 
 ---
 
-## Training (`numpyforge.training`)
+## Training (`neuralpy.training`)
 
 - Core: `Trainer`, `History`, `evaluate_predictions`.
 - Callbacks: `Callback`, `LambdaCallback`, `ModelCheckpoint`, `CSVLogger`,
@@ -175,7 +175,7 @@ values (e.g. skipped validation epochs) are `NaN`. See
 
 ---
 
-## Data (`numpyforge.data`)
+## Data (`neuralpy.data`)
 
 `Dataset`, `ArrayDataset`, `Subset`, `CSVDataset`, `load_csv`, `DataLoader`,
 `StandardScaler`, `MinMaxScaler`, `LabelEncoder`, `OneHotEncoder`, `Normalizer`,
@@ -186,7 +186,7 @@ See [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md).
 
 ---
 
-## Parallel (`numpyforge.parallel`)
+## Parallel (`neuralpy.parallel`)
 
 `Backend`, `SequentialBackend`, `ThreadBackend`, `MultiprocessingBackend`,
 `make_backend`, `default_num_workers`, `DataParallelRunner`,
@@ -197,7 +197,7 @@ See [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md) and
 
 ---
 
-## Profiling (`numpyforge.profiling`)
+## Profiling (`neuralpy.profiling`)
 
 `TimingResult`, `time_function`, `benchmark_forward`, `benchmark_inference`,
 `benchmark_forward_backward`, `benchmark_training_step`, `benchmark_model`,
@@ -213,7 +213,7 @@ See [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md) and
 
 ---
 
-## Utilities (`numpyforge.utils`)
+## Utilities (`neuralpy.utils`)
 
 - Validation: `check_array`, `check_finite`, `check_int`, `check_positive_int`,
   `check_probability`, `check_same_shape`.
@@ -228,6 +228,6 @@ See [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md) and
 
 ## Top-level metadata
 
-- `numpyforge.__version__ == "1.0.0"`
-- `numpyforge.__all__` — 249 public names.
-- `numpyforge.py.typed` — PEP 561 marker shipped in the wheel.
+- `neuralpy.__version__ == "1.0.0"`
+- `neuralpy.__all__` — 249 public names.
+- `neuralpy.py.typed` — PEP 561 marker shipped in the wheel.

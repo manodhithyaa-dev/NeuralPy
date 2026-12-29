@@ -5,11 +5,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from numpyforge import Dense, ReLU, SGD, Sequential
-from numpyforge.core.gradients import format_grad_check, grad_check_layer, grad_check_model
-from numpyforge.core.layer import Module
-from numpyforge.core.parameter import Parameter
-from numpyforge.moe import (
+from neuralpy import Dense, ReLU, SGD, Sequential
+from neuralpy.core.gradients import format_grad_check, grad_check_layer, grad_check_model
+from neuralpy.core.layer import Module
+from neuralpy.core.parameter import Parameter
+from neuralpy.moe import (
     Expert,
     MoELayer,
     Router,
@@ -40,7 +40,7 @@ from numpyforge.moe import (
     top2_routing,
     top_k_routing,
 )
-from numpyforge.parallel import ExpertParallelExecutor
+from neuralpy.parallel import ExpertParallelExecutor
 
 from conftest import max_array_diff
 
@@ -926,7 +926,7 @@ class TestExpertParallel:
             executor.close()
 
     def test_expert_parallel_sparse_moe_architecture_fit(self):
-        from numpyforge.architectures import SparseMoE
+        from neuralpy.architectures import SparseMoE
 
         for backend in ("sequential", "thread"):
             executor = ExpertParallelExecutor(num_workers=2, backend=backend)

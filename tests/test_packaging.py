@@ -11,8 +11,8 @@ import pathlib
 import numpy as np
 import pytest
 
-import numpyforge
-from numpyforge import (
+import neuralpy
+from neuralpy import (
     Adam,
     CrossEntropy,
     Dense,
@@ -42,56 +42,56 @@ SUBPACKAGES = [
 
 class TestPublicApi:
     def test_required_import_paths(self):
-        from numpyforge import NeuralNetwork  # noqa: F401
-        from numpyforge.architectures import MLP, SparseMoE  # noqa: F401
-        from numpyforge.layers import Dense, ReLU  # noqa: F401
-        from numpyforge.losses import CrossEntropy  # noqa: F401
-        from numpyforge.optimizers import Adam  # noqa: F401
+        from neuralpy import NeuralNetwork  # noqa: F401
+        from neuralpy.architectures import MLP, SparseMoE  # noqa: F401
+        from neuralpy.layers import Dense, ReLU  # noqa: F401
+        from neuralpy.losses import CrossEntropy  # noqa: F401
+        from neuralpy.optimizers import Adam  # noqa: F401
 
-        assert numpyforge.NeuralNetwork is NeuralNetwork
-        assert numpyforge.layers.Dense is Dense
-        assert numpyforge.optimizers.Adam is Adam
-        assert numpyforge.losses.CrossEntropy is CrossEntropy
-        assert numpyforge.architectures.MLP is MLP
-        assert numpyforge.architectures.SparseMoE is SparseMoE
+        assert neuralpy.NeuralNetwork is NeuralNetwork
+        assert neuralpy.layers.Dense is Dense
+        assert neuralpy.optimizers.Adam is Adam
+        assert neuralpy.losses.CrossEntropy is CrossEntropy
+        assert neuralpy.architectures.MLP is MLP
+        assert neuralpy.architectures.SparseMoE is SparseMoE
 
     def test_all_exports_are_unique_and_importable(self):
-        exported = numpyforge.__all__
+        exported = neuralpy.__all__
         assert len(exported) == len(set(exported))
         assert len(exported) >= 200
-        missing = [name for name in exported if not hasattr(numpyforge, name)]
+        missing = [name for name in exported if not hasattr(neuralpy, name)]
         assert missing == []
 
     @pytest.mark.parametrize("subpackage", SUBPACKAGES)
     def test_subpackage_modules_and_exports(self, subpackage):
-        module = importlib.import_module(f"numpyforge.{subpackage}")
+        module = importlib.import_module(f"neuralpy.{subpackage}")
         exported = getattr(module, "__all__", None)
-        assert exported, f"numpyforge.{subpackage} has no __all__"
+        assert exported, f"neuralpy.{subpackage} has no __all__"
         assert len(exported) == len(set(exported))
         assert [name for name in exported if not hasattr(module, name)] == []
         # Every public subpackage export is also available at the top level.
-        missing_top = [name for name in exported if not hasattr(numpyforge, name)]
+        missing_top = [name for name in exported if not hasattr(neuralpy, name)]
         assert missing_top == []
 
     def test_version_and_py_typed(self):
-        assert numpyforge.__version__ == "1.0.0"
-        package_dir = pathlib.Path(numpyforge.__file__).resolve().parent
+        assert neuralpy.__version__ == "1.0.0"
+        package_dir = pathlib.Path(neuralpy.__file__).resolve().parent
         assert (package_dir / "py.typed").is_file()
         # importlib.resources should also see the marker inside the package.
-        marker = importlib.resources.files("numpyforge").joinpath("py.typed")
+        marker = importlib.resources.files("neuralpy").joinpath("py.typed")
         assert marker.is_file()
 
     def test_registries_include_core_entries(self):
-        from numpyforge.architectures import list_architectures, create_architecture
-        from numpyforge.losses import list_losses, get_loss
-        from numpyforge.optimizers import list_optimizers, get_optimizer
+        from neuralpy.architectures import list_architectures, create_architecture
+        from neuralpy.losses import list_losses, get_loss
+        from neuralpy.optimizers import list_optimizers, get_optimizer
 
         archs = set(list_architectures())
         for name in ("mlp", "basic_cnn", "resnet_cnn", "autoencoder", "variational_autoencoder",
                      "sparse_moe", "dense_moe", "cnn_moe", "residual_mlp", "residual_moe"):
             assert name in archs, name
         model = create_architecture("mlp", 4, 2, hidden_dims=(3,), seed=0)
-        assert isinstance(model, numpyforge.MLP)
+        assert isinstance(model, neuralpy.MLP)
         for name in ("mse", "mae", "huber", "cross_entropy", "binary_cross_entropy"):
             assert name in list_losses(), name
             assert get_loss(name) is not None
@@ -110,18 +110,20 @@ class TestProjectMetadata:
         data = self._pyproject()
         project = data["project"]
         build = data["build-system"]
-        assert project["name"] == "numpyforge"
-        assert project["version"] == numpyforge.__version__
+        assert project["name"] == "neuralpy"
+        assert project["version"] == neuralpy.__version__
         assert build["build-backend"] == "setuptools.build_meta"
         assert any(dep.startswith("numpy") for dep in project["dependencies"])
         assert len(project["dependencies"]) == 1  # NumPy is the only runtime dependency
         assert "numpy>=1.24" in project["dependencies"]
         assert project["readme"] == "README.md"
         assert (ROOT / "README.md").is_file()
-        assert data["tool"]["setuptools"]["packages"]["find"]["include"] == ["numpyforge*"]
-        assert "py.typed" in data["tool"]["setuptools"]["package-data"]["numpyforge"]
-        # No placeholder URLs or missing licence text.
-        assert "urls" not in project
+        assert data["tool"]["setuptools"]["packages"]["find"]["include"] == ["neuralpy*"]
+        assert "py.typed" in data["tool"]["setuptools"]["package-data"]["neuralpy"]
+        # Project URLs point at the real NeuralPy repository.
+        assert project["urls"]["Homepage"] == "https://github.com/manodhithyaa-dev/NeuralPy"
+        assert project["urls"]["Repository"] == "https://github.com/manodhithyaa-dev/NeuralPy"
+        assert project["urls"]["Issues"].endswith("/NeuralPy/issues")
         assert "license" in project
         assert (ROOT / "LICENSE").is_file()
         license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
@@ -147,8 +149,8 @@ class TestProjectMetadata:
             "pip install .",
             "pip install -e",
             "python -m build",
-            "from numpyforge import MLP",
-            "from numpyforge.layers import Dense, ReLU",
+            "from neuralpy import MLP",
+            "from neuralpy.layers import Dense, ReLU",
             "iris_model.npz",
             "Known limitations",
             "No automatic differentiation",
@@ -211,13 +213,13 @@ class TestLegacyArtefacts:
         for name in ("neural_network.py", "main.py", "iris_model.npz", "iris_preprocessing.npz"):
             assert (LEGACY_DIR / name).is_file(), name
             assert not (ROOT / name).exists(), f"{name} should live under legacy/"
-        # Original modules are standalone and do not import numpyforge.
+        # Original modules are standalone and do not import neuralpy.
         original = (LEGACY_DIR / "neural_network.py").read_text(encoding="utf-8")
-        assert "import numpyforge" not in original and "from numpyforge" not in original
+        assert "import neuralpy" not in original and "from neuralpy" not in original
         assert "class NeuralNetwork" in original
         main_src = (LEGACY_DIR / "main.py").read_text(encoding="utf-8")
         assert "from neural_network import" in main_src
-        assert "from numpyforge" not in main_src
+        assert "from neuralpy" not in main_src
 
     def test_iris_checkpoint_matches_legacy_implementation(self):
         legacy_nn = self._load_legacy_module()

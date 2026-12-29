@@ -9,8 +9,8 @@ import threading
 import numpy as np
 import pytest
 
-from numpyforge import MLP, Autoencoder
-from numpyforge.parallel import (
+from neuralpy import MLP, Autoencoder
+from neuralpy.parallel import (
     Backend,
     DataParallelRunner,
     InferenceParallel,
@@ -21,7 +21,7 @@ from numpyforge.parallel import (
     make_backend,
     shard_indices,
 )
-from numpyforge.training import Trainer
+from neuralpy.training import Trainer
 
 from conftest import max_array_diff
 
@@ -509,7 +509,7 @@ class TestInferenceParallel:
         path = os.path.join(root, "legacy", "iris_model.npz")
         if not os.path.exists(path):
             pytest.skip("legacy/iris_model.npz not present")
-        from numpyforge import CrossEntropy, Dense, Dropout, ReLU, NeuralNetwork
+        from neuralpy import CrossEntropy, Dense, Dropout, ReLU, NeuralNetwork
 
         model = NeuralNetwork(
             [

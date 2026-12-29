@@ -7,8 +7,8 @@ import tracemalloc
 import numpy as np
 import pytest
 
-from numpyforge import Autoencoder, BatchNorm, Dense, MLP, ReLU, Sequential
-from numpyforge.profiling import (
+from neuralpy import Autoencoder, BatchNorm, Dense, MLP, ReLU, Sequential
+from neuralpy.profiling import (
     LayerProfile,
     MemoryTracker,
     Profiler,

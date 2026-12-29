@@ -1,6 +1,6 @@
 # Release Guide
 
-This checklist describes how to cut a NumPyForge release. It is written against
+This checklist describes how to cut a NeuralPy release. It is written against
 the repository at version `1.0.0` and deliberately avoids naming a specific
 package registry or any credentials — adapt the upload step to whatever index
 you publish to.
@@ -12,6 +12,9 @@ Companion documents: [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md)
 ## 0. Prerequisites
 
 - A clean checkout of the repository.
+- Confirm the target package index name is available. As of 2026-12-29 the
+  PyPI name `neuralpy` is already used by an unrelated project; do not run
+  `twine upload` under that name without resolving the conflict.
 - A Python environment with the build extras installed:
 
   ```bash
@@ -36,7 +39,7 @@ All tests must pass, including the remediation regression tests in
 ## 2. Byte-compile and run the examples
 
 ```bash
-python -m compileall -q numpyforge
+python -m compileall -q neuralpy
 python examples/iris_legacy.py
 python examples/regression_mlp.py
 python examples/classification_mlp.py
@@ -58,8 +61,8 @@ python -m build
 
 This produces:
 
-- `dist/numpyforge-1.0.0-py3-none-any.whl`
-- `dist/numpyforge-1.0.0.tar.gz`
+- `dist/neuralpy-1.0.0-py3-none-any.whl`
+- `dist/neuralpy-1.0.0.tar.gz`
 
 See [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md) for what each
 artifact contains.
@@ -67,7 +70,7 @@ artifact contains.
 ## 4. Inspect the artifacts
 
 - Confirm the wheel is tagged `py3-none-any` (pure Python) and that it contains
-  `numpyforge/py.typed` and the MIT license in its metadata.
+  `neuralpy/py.typed` and the MIT license in its metadata.
 - Confirm the sdist contains the files listed in
   [`MANIFEST.in`](../MANIFEST.in) (docs, examples, benchmarks, tests and the
   `legacy/` compatibility fixtures).
@@ -81,8 +84,8 @@ package is exercised rather than the source tree:
 
 ```bash
 python -m venv /tmp/nf-release-venv
-/tmp/nf-release-venv/bin/pip install dist/numpyforge-1.0.0-py3-none-any.whl
-/tmp/nf-release-venv/bin/python -c "import numpyforge as nf; print(nf.__version__)"
+/tmp/nf-release-venv/bin/pip install dist/neuralpy-1.0.0-py3-none-any.whl
+/tmp/nf-release-venv/bin/python -c "import neuralpy as nf; print(nf.__version__)"
 ```
 
 Expected output: `1.0.0`. Then run a short smoke test (build an `MLP`, fit it,
@@ -92,7 +95,7 @@ the package resolves from `site-packages`.
 ## 6. Verify the source distribution
 
 ```bash
-tar -tzf dist/numpyforge-1.0.0.tar.gz | head
+tar -tzf dist/neuralpy-1.0.0.tar.gz | head
 ```
 
 Optionally extract it into a temporary directory, install it and run the test
@@ -101,7 +104,7 @@ suite from the extracted tree to confirm the sdist is self-contained.
 ## 7. Tag the release
 
 ```bash
-git tag -a v1.0.0 -m "NumPyForge 1.0.0"
+git tag -a v1.0.0 -m "NeuralPy 1.0.0"
 git push origin v1.0.0
 ```
 

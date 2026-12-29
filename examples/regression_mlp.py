@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import MLP, CSVLogger, EarlyStopping, StepLR, save_model, load_model
+from neuralpy import MLP, CSVLogger, EarlyStopping, StepLR, save_model, load_model
 
 
 def main() -> None:

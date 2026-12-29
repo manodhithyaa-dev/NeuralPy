@@ -1,6 +1,6 @@
 # Coding Standards
 
-These conventions are derived from the existing NumPyForge 1.0.0 source and
+These conventions are derived from the existing NeuralPy 1.0.0 source and
 test suite. They are intentionally practical: match the surrounding code, keep
 numerical behavior verifiable, and preserve the public API and legacy
 compatibility contracts.
@@ -13,7 +13,7 @@ compatibility contracts.
   runtime dependency; `tests/test_packaging.py` enforces this.
 - Define `__all__` in each module/subpackage to list its public surface.
   Subpackage `__all__` entries must also be imported and listed in the top-level
-  `numpyforge/__init__.py`; packaging tests verify uniqueness, importability and
+  `neuralpy/__init__.py`; packaging tests verify uniqueness, importability and
   top-level availability.
 - Use `snake_case` for functions/methods/variables, `CamelCase` for classes, and
   a leading underscore for private helpers (for example `_central_difference`,
@@ -25,7 +25,7 @@ compatibility contracts.
 
 ## Validation and errors
 
-- Use the helpers in `numpyforge/utils/validation.py` where they fit:
+- Use the helpers in `neuralpy/utils/validation.py` where they fit:
   `check_positive_int`, `check_int`, `check_finite_number`,
   `check_nonnegative_finite`, `check_positive_finite`, `check_probability`,
   `check_array`, `check_same_shape` and `check_finite`. They reject booleans
@@ -44,7 +44,7 @@ compatibility contracts.
   must not leave an object half-updated.
 - Avoid `assert` for user-facing validation; assertions are for tests and
   internal invariants. Do not print from library code—use
-  `numpyforge.utils.logging` (`logger`, `get_logger`, `set_log_level`) or return
+  `neuralpy.utils.logging` (`logger`, `get_logger`, `set_log_level`) or return
   values.
 
 ## Parameters, modules and buffers
@@ -97,7 +97,7 @@ compatibility contracts.
 ## Randomness and reproducibility
 
 - Do not use NumPy's legacy global random state or `np.random.seed`. Use:
-  - `numpyforge.utils.random.set_seed` / `get_global_rng` for the framework's
+  - `neuralpy.utils.random.set_seed` / `get_global_rng` for the framework's
     process-wide default generator;
   - `get_rng(seed)` or an explicit `rng=` generator for private streams;
   - constructor `seed=`/`rng=` parameters, and `Module.seed(seed)` to reseed a
@@ -114,7 +114,7 @@ compatibility contracts.
 - A loss is callable `loss(pred, y) -> (scalar_loss, grad_pred)`, where
   `grad_pred` is the gradient of the **mean** loss with respect to `pred` and
   has the same shape as `pred`. Subclass `Loss`, implement `get_config()`, and
-  register aliases with `register_loss` in `numpyforge/losses/__init__.py`.
+  register aliases with `register_loss` in `neuralpy/losses/__init__.py`.
 - Optimizers subclass `Optimizer`, implement `_update(self, name, param, grad,
   state)` and `get_config()`, store per-parameter state in `state` keyed by
   parameter name, and register with `register_optimizer`. Override `state_slots`
@@ -132,11 +132,11 @@ compatibility contracts.
   arguments needed to rebuild the object (not trained weights, which live in
   `state_dict`). `layer_to_config` adds `"type": type(layer).__name__`;
   `layer_from_config` instantiates from the `_layer_class_map()` name table in
-  `numpyforge/core/serialization.py`.
+  `neuralpy/core/serialization.py`.
 - Built-in stateful layers should keep buffers/parameters in `state_dict` and
   restore shapes strictly in `load_state_dict`. Model archives are `.npz` files
   with JSON `__meta__` (no pickle); non-`.npz` extensions are rejected.
-- New serializable layer classes must be exported from `numpyforge.layers` and
+- New serializable layer classes must be exported from `neuralpy.layers` and
   added to `_layer_class_map()`; composite layers that contain child modules
   reconstruct those configs explicitly (see `Residual` and `TransformerBlock`).
   Document when a custom class cannot round-trip through `load_model`.

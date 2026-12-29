@@ -1,4 +1,4 @@
-# NumPyForge Roadmap
+# NeuralPy Roadmap
 
 **Current version:** 1.0.0 (see [`pyproject.toml`](pyproject.toml)).
 **Status:** Phase 13 complete — implemented, tested, benchmarked, documented and

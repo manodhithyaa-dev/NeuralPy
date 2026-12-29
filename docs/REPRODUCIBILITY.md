@@ -1,15 +1,15 @@
 # Reproducibility
 
-This document describes how NumPyForge manages randomness and exactly which
-runs are reproducible. It is grounded in `numpyforge/utils/random.py`,
-`numpyforge/core/layer.py`, `numpyforge/moe/*`, `numpyforge/training/trainer.py`
-and `numpyforge/data/dataloader.py`.
+This document describes how NeuralPy manages randomness and exactly which
+runs are reproducible. It is grounded in `neuralpy/utils/random.py`,
+`neuralpy/core/layer.py`, `neuralpy/moe/*`, `neuralpy/training/trainer.py`
+and `neuralpy/data/dataloader.py`.
 
 ## The RNG model
 
-NumPyForge **never uses NumPy's legacy global random state**. Instead:
+NeuralPy **never uses NumPy's legacy global random state**. Instead:
 
-* `numpyforge/utils/random.py` holds a module-level `_GLOBAL_RNG` used as the
+* `neuralpy/utils/random.py` holds a module-level `_GLOBAL_RNG` used as the
   process-wide *default* generator.
 * `get_rng(seed)` returns a fresh `numpy.random.Generator` (seeded if given).
 * `get_global_rng()` returns the default generator.
@@ -17,7 +17,7 @@ NumPyForge **never uses NumPy's legacy global random state**. Instead:
 
 Every `Module` may own a private generator (`Module._rng`). The `Module.rng`
 property returns the module's own generator if set, otherwise the global
-default (`numpyforge/core/layer.py`).
+default (`neuralpy/core/layer.py`).
 
 ## Seeding
 
@@ -37,13 +37,13 @@ default (`numpyforge/core/layer.py`).
 
 ## Mixture of Experts
 
-* `Expert` accepts both `rng=` and `seed=` (`numpyforge/moe/expert.py`). Its
+* `Expert` accepts both `rng=` and `seed=` (`neuralpy/moe/expert.py`). Its
   hidden `Dense`, activation and optional `Dropout` layers all receive the
   expert's own generator, so two experts built with the same seed and dropout
   produce identical training-mode output. This resolves **BUG-001**.
 * `MoELayer(seed=...)` spawns `num_experts + 1` child streams from one
   `SeedSequence` and gives one to the router and one to each expert
-  (`numpyforge/moe/moe.py`).
+  (`neuralpy/moe/moe.py`).
 * `Expert` deep-copies a `Layer`-instance activation so each hidden layer owns
   an independent instance (fix for **BUG-002**).
 
@@ -51,17 +51,17 @@ default (`numpyforge/core/layer.py`).
 
 * `fit(seed=...)` is forwarded to `Trainer`, which owns
   `self.rng = np.random.default_rng(seed)` and uses it for per-epoch batch
-  shuffling and `validation_split` (`numpyforge/training/trainer.py`). It
+  shuffling and `validation_split` (`neuralpy/training/trainer.py`). It
   controls **shuffling only**; it does not seed the model's layers/dropout.
   Seed the model at construction (`MLP(..., seed=0)`) or call `model.seed(0)`
   as well. Repeating `fit` on the same model continues from its current
   weights and RNG state.
 * `DataLoader(seed=...)` owns `self._rng = np.random.default_rng(seed)` for
-  shuffling (`numpyforge/data/dataloader.py`). The loader draws a fresh
+  shuffling (`neuralpy/data/dataloader.py`). The loader draws a fresh
   permutation each epoch, so re-iterating advances its stream; two separately
   constructed loaders with the same seed replay the same epoch sequence.
 * `train_test_split` and `Dataset.split` accept `seed=`
-  (`numpyforge/data/preprocessing.py`, `numpyforge/data/dataset.py`).
+  (`neuralpy/data/preprocessing.py`, `neuralpy/data/dataset.py`).
 
 ## What is reproducible
 
@@ -94,7 +94,7 @@ default (`numpyforge/core/layer.py`).
 ## Recommended pattern
 
 ```python
-import numpyforge as nf
+import neuralpy as nf
 
 nf.set_seed(0)                      # global default for anything unseeded
 model = nf.MLP(4, 3, hidden_dims=(8,), loss="cross_entropy", seed=0)

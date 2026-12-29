@@ -13,8 +13,8 @@ import warnings
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge import (
+import neuralpy as nf
+from neuralpy import (
     Dense,
     Dropout,
     EarlyStopping,
@@ -24,12 +24,12 @@ from numpyforge import (
     Sequential,
     SparseMoE,
 )
-from numpyforge.core.gradients import grad_check_layer, grad_check_model
-from numpyforge.core.operations import log_softmax, softmax
-from numpyforge.moe import MoELayer
-from numpyforge.moe.expert import Expert
-from numpyforge.profiling import estimate_training_memory, optimizer_state_memory
-from numpyforge.utils.random import get_global_rng
+from neuralpy.core.gradients import grad_check_layer, grad_check_model
+from neuralpy.core.operations import log_softmax, softmax
+from neuralpy.moe import MoELayer
+from neuralpy.moe.expert import Expert
+from neuralpy.profiling import estimate_training_memory, optimizer_state_memory
+from neuralpy.utils.random import get_global_rng
 
 
 # --------------------------------------------------------------------- helpers

@@ -181,12 +181,12 @@ In this environment PyTorch is **not installed**, so the script printed:
 PyTorch is not installed in this environment; baseline skipped (no results written).
 ```
 
-No PyTorch numbers are reported. NumPyForge itself never imports PyTorch.
+No PyTorch numbers are reported. NeuralPy itself never imports PyTorch.
 
 ## Reproducing
 
 ```bash
-cd /path/to/numpyforge
+cd /path/to/neuralpy
 .venv/bin/python benchmarks/run_all.py
 # Individual scripts:
 .venv/bin/python benchmarks/bench_parallel.py

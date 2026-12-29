@@ -1,4 +1,4 @@
-"""Shared helpers for the NumPyForge benchmark scripts.
+"""Shared helpers for the NeuralPy benchmark scripts.
 
 Run benchmark scripts from the repository root with the virtualenv Python::
 

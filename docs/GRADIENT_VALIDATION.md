@@ -1,7 +1,7 @@
 # Gradient Validation
 
-NumPyForge has **no autograd**: every backward pass is written by hand. To make
-those hand-written gradients trustworthy, `numpyforge/core/gradients.py`
+NeuralPy has **no autograd**: every backward pass is written by hand. To make
+those hand-written gradients trustworthy, `neuralpy/core/gradients.py`
 provides finite-difference checkers that compare the analytic gradients against
 central differences.
 
@@ -72,7 +72,7 @@ left unchanged apart from cleared gradient buffers.
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 model = nf.MLP(4, 3, hidden_dims=(8,), loss="cross_entropy", seed=0)
 X = np.random.default_rng(0).normal(size=(16, 4))

@@ -1,9 +1,9 @@
 # Migration Guide
 
 This guide helps you move from the original single-file implementation in
-[`legacy/neural_network.py`](../legacy/neural_network.py) to the NumPyForge
+[`legacy/neural_network.py`](../legacy/neural_network.py) to the NeuralPy
 package. The legacy files are kept untouched for reference and compatibility
-testing; the installable library lives entirely under `numpyforge/`.
+testing; the installable library lives entirely under `neuralpy/`.
 
 Companion documents: [README](../README.md#legacy-compatibility),
 [architecture](architecture.md#legacy-compatibility-and-fixes),
@@ -28,13 +28,36 @@ Layers stored their own `params`/`grads` dictionaries, a single module-global
 RNG seeded with `42` drove every initialiser and dropout mask, and gradients
 were overwritten on each backward pass.
 
-## 2. The NumPyForge API
+## Rename note: migrating from the pre-release `numpyforge` package name
 
-NumPyForge keeps the layer-list constructor and adds an explicit, structured
+The project was renamed from NumPyForge to NeuralPy before its first public
+release. The Python package directory and imports changed from `numpyforge` to
+`neuralpy`; update imports and module paths accordingly:
+
+```python
+# before (pre-release name)
+# import numpyforge as nf
+# from numpyforge import MLP
+
+# after
+import neuralpy as nf
+from neuralpy import MLP
+```
+
+No `numpyforge` compatibility package is shipped. Saved `.npz` model archives
+and training checkpoints written under the old name still load: model archives
+may retain `"format": "numpyforge"`, and checkpoints using
+`"format": "numpyforge.checkpoint"` are accepted by
+`load_training_checkpoint`. The public class/function API and numerical
+behaviour are unchanged.
+
+## 2. The NeuralPy API
+
+NeuralPy keeps the layer-list constructor and adds an explicit, structured
 model:
 
 ```python
-from numpyforge import (
+from neuralpy import (
     Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU,
 )
 
@@ -57,12 +80,12 @@ Key differences:
   When a `loss` is supplied without an optimizer it defaults to `Adam`, matching
   the original API; `NeuralNetwork(layers)` with no loss stays uncompiled.
 - `Dense`, `ReLU`, `Dropout`, `CrossEntropy`, `Adam` and friends are re-exported
-  from the top-level `numpyforge` package and from their sub-packages.
+  from the top-level `neuralpy` package and from their sub-packages.
 - Layers expose `Parameter` objects (with `.data`, `.grad`, `.decay`, masks)
   instead of raw `params`/`grads` dicts; the legacy `params`/`grads` views are
   still available on the `Layer` base class.
 - Each module owns its own RNG stream. Pass `seed=` (or `rng=`) to constructors
-  and `fit(..., seed=...)` for batch shuffling. `numpyforge.set_seed(seed)`
+  and `fit(..., seed=...)` for batch shuffling. `neuralpy.set_seed(seed)`
   resets the global helper used when no explicit RNG is given.
 
 ## 3. Loading a legacy checkpoint
@@ -77,7 +100,7 @@ model.load("legacy/iris_model.npz")
 
 `model.load(path)` and `load_model_weights(model, path)` map those keys onto the
 new module tree; shape mismatches and unexpected keys raise clear errors.
-`numpyforge.load_model("legacy/iris_model.npz")` intentionally raises
+`neuralpy.load_model("legacy/iris_model.npz")` intentionally raises
 `ValueError` because legacy files contain no architecture metadata — reconstruct
 the model first.
 
@@ -86,7 +109,7 @@ The saved Iris checkpoint reproduces the original logits exactly
 
 ## 4. `predict` still returns raw logits
 
-The legacy `predict` returned raw outputs, and NumPyForge preserves that
+The legacy `predict` returned raw outputs, and NeuralPy preserves that
 behaviour: `model.predict(X)` returns raw logits and never applies softmax
 implicitly. Classification losses (`CrossEntropy`, `BinaryCrossEntropy`) also
 take raw logits, so do not insert `Softmax`/`Sigmoid` before them.
@@ -98,7 +121,7 @@ This is the most important behavioural change.
 - **Legacy `Adam(weight_decay=...)`** applied *decoupled* decay, and only to
   arrays literally named `"W"`. Biases, BatchNorm scales and embeddings were
   never decayed.
-- **NumPyForge `Adam`** applies coupled L2 weight decay (through the gradients)
+- **NeuralPy `Adam`** applies coupled L2 weight decay (through the gradients)
   to every parameter whose `decay` flag is `True` (weights default to `True`;
   biases, norm scales and embeddings are configured appropriately).
 - **Use `AdamW`** when you want *decoupled* decay, which is the closest match to
@@ -130,7 +153,7 @@ These were fixed in the 1.0.0 remediation session (see the
 - **Gradients accumulate.** `backward` adds into `Parameter.grad`; call
   `model.zero_grad()` before a manual backward pass. `train_step` and `Trainer`
   do this for you. The legacy code overwrote gradients each step.
-- **Serialization is self-describing.** NumPyForge `.npz` archives carry JSON
+- **Serialization is self-describing.** NeuralPy `.npz` archives carry JSON
   `__meta__` metadata, `state/<name>` arrays, `mask/<name>` pruning masks and
   `opt/<name>/<field>` optimizer state. There is no pickle.
 - **`fit` takes NumPy arrays**, not a `DataLoader`. Use a manual loop with
@@ -140,7 +163,7 @@ These were fixed in the 1.0.0 remediation session (see the
 
 ## 8. Checklist
 
-1. Replace `from neural_network import ...` with `from numpyforge import ...`.
+1. Replace `from neural_network import ...` with `from neuralpy import ...`.
 2. Keep `NeuralNetwork(layers, loss=..., optimizer=...)`; add `seed=` for
    reproducibility.
 3. Replace `model.load("iris_model.npz")` with

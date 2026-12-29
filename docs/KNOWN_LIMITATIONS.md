@@ -1,6 +1,6 @@
 # Known Limitations
 
-This is an honest list of NumPyForge's limitations, grounded in the source and
+This is an honest list of NeuralPy's limitations, grounded in the source and
 the audit reports under `audit/`. It is not a list of bugs; the confirmed
 defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 
@@ -8,24 +8,24 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 
 * **No autograd.** Backward passes are written by hand per module; there is no
   automatic differentiation engine (`docs/architecture.md`).
-* **No GPU.** NumPyForge runs on the CPU only.
+* **No GPU.** NeuralPy runs on the CPU only.
 * **No mixed precision.** Computations use `float64`; `float32` inputs are
   promoted.
 * **No capacity / token dropping in MoE.** There is no `capacity` or
-  `drop_tokens` handling anywhere under `numpyforge/moe`.
+  `drop_tokens` handling anywhere under `neuralpy/moe`.
 * **MoE saves compute, not storage.** Sparse dispatch skips inactive experts
   computationally, but all expert parameters are stored regardless
-  (`numpyforge/moe/moe.py` docstring).
+  (`neuralpy/moe/moe.py` docstring).
 
 ## Compression
 
 * **Fake (simulated) quantization.** `quantize_model` overwrites weights with
   their dequantized float values; there is no int8 storage layout, no packed
   integer kernel and no runtime speedup. `estimate_quantized_size` is a
-  planning estimate only (`numpyforge/utils/quantization.py`).
+  planning estimate only (`neuralpy/utils/quantization.py`).
 * **Mask-based pruning.** Pruned weights are set to zero and a boolean mask is
   attached to the `Parameter`; layer shapes never change, so dense NumPy
-  matrix multiplications are **not** faster (`numpyforge/utils/pruning.py`).
+  matrix multiplications are **not** faster (`neuralpy/utils/pruning.py`).
 
 ## Behaviour caveats
 
@@ -63,7 +63,7 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 
 * **Legacy `.npz` checkpoints lack metadata**, so `load_model` requires
   metadata. Legacy loading is via `NeuralNetwork(...).load(...)` or
-  `load_model_weights` (`numpyforge/core/serialization.py`).
+  `load_model_weights` (`neuralpy/core/serialization.py`).
 
 ## Test coverage
 

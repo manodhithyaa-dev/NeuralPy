@@ -2,12 +2,12 @@
 
 Three experiments are reported:
 
-1. ``dispatch`` — one :class:`~numpyforge.moe.MoELayer` with 8 MLP experts:
+1. ``dispatch`` — one :class:`~neuralpy.moe.MoELayer` with 8 MLP experts:
    sparse top-1, sparse top-2, dense top-1, dense top-2 and soft (all experts)
    routing.  Sparse and dense dispatch with the same routing must produce
    identical outputs; dense dispatch executes every expert for every token.
 2. ``expert_parallel`` — the same sparse top-2 layer executed through
-   :class:`~numpyforge.parallel.ExpertParallelExecutor` with sequential,
+   :class:`~neuralpy.parallel.ExpertParallelExecutor` with sequential,
    thread and process backends, including parity checks against the plain
    single-process layer.
 3. ``convergence`` — training small SparseMoE (top-1, top-2) and DenseMoE
@@ -27,11 +27,11 @@ import numpy as np
 
 from common import classification_data, print_table, save_results
 
-from numpyforge import MLP
-from numpyforge.architectures import DenseMoE, SparseMoE
-from numpyforge.moe import MoELayer
-from numpyforge.parallel import ExpertParallelExecutor
-from numpyforge.profiling import parameter_memory, time_function
+from neuralpy import MLP
+from neuralpy.architectures import DenseMoE, SparseMoE
+from neuralpy.moe import MoELayer
+from neuralpy.parallel import ExpertParallelExecutor
+from neuralpy.profiling import parameter_memory, time_function
 
 TOKENS = 256
 IN_DIM = 64

@@ -1,6 +1,6 @@
-# NumPyForge Features
+# NeuralPy Features
 
-A catalogue of what NumPyForge 1.0.0 implements, with honest notes on scope
+A catalogue of what NeuralPy 1.0.0 implements, with honest notes on scope
 and limitations. Every item is exercised by the test-suite (787 tests) or the
 example scripts; see [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) and
 [audit/POST_REMEDIATION_TEST_REPORT.md](audit/POST_REMEDIATION_TEST_REPORT.md).
@@ -31,7 +31,7 @@ See [docs/ARCHITECTURE.md](docs/architecture.md), [docs/MATHEMATICAL_FOUNDATIONS
 
 ## 2. Layers
 
-Implemented in `numpyforge.layers` (all `Module` subclasses, serializable where
+Implemented in `neuralpy.layers` (all `Module` subclasses, serializable where
 registered):
 
 - **Dense / activations:** `Dense`, `ReLU`, `LeakyReLU`, `Sigmoid`, `Tanh`,
@@ -100,7 +100,7 @@ See [docs/NEURAL_NETWORKS.md](docs/NEURAL_NETWORKS.md),
 
 ---
 
-## 6. Mixture of Experts (`numpyforge.moe`)
+## 6. Mixture of Experts (`neuralpy.moe`)
 
 | Feature | Status | Notes |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ See [docs/MOE_GUIDE.md](docs/MOE_GUIDE.md).
 
 ---
 
-## 7. Training & callbacks (`numpyforge.training`)
+## 7. Training & callbacks (`neuralpy.training`)
 
 - `fit` / `Trainer` supporting shuffle, validation split/freq, gradient
   accumulation, clipping, regularization, parallel runner, seed.
@@ -139,7 +139,7 @@ See [docs/TRAINING_GUIDE.md](docs/TRAINING_GUIDE.md),
 
 ---
 
-## 8. Data utilities (`numpyforge.data`)
+## 8. Data utilities (`neuralpy.data`)
 
 - `Dataset`, `ArrayDataset`, `Subset`, `CSVDataset`, `load_csv`.
 - `DataLoader` (batching, shuffle with seed; used in manual loops — `fit` takes
@@ -153,7 +153,7 @@ See [docs/DATA_PIPELINE.md](docs/DATA_PIPELINE.md).
 
 ---
 
-## 9. Parallel processing (`numpyforge.parallel`)
+## 9. Parallel processing (`neuralpy.parallel`)
 
 - Backends: `SequentialBackend`, `ThreadBackend`, `MultiprocessingBackend`
   (`spawn`), `make_backend`, `default_num_workers`, `shard_indices`.
@@ -169,7 +169,7 @@ See [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md),
 
 ---
 
-## 10. Profiling & memory (`numpyforge.profiling`)
+## 10. Profiling & memory (`neuralpy.profiling`)
 
 - `time_function`, `benchmark_forward`, `benchmark_inference`,
   `benchmark_forward_backward`, `benchmark_training_step`, `benchmark_model`.
@@ -184,7 +184,7 @@ See [docs/PROFILING_AND_BENCHMARKING.md](docs/PROFILING_AND_BENCHMARKING.md),
 
 ---
 
-## 11. Utilities (`numpyforge.utils`)
+## 11. Utilities (`neuralpy.utils`)
 
 - Validation helpers: `check_array`, `check_finite`, `check_int`,
   `check_positive_int`, `check_probability`, `check_same_shape`.

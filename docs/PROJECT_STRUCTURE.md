@@ -1,6 +1,6 @@
 # Project Structure
 
-This page maps the actual NumPyForge 1.0.0 repository layout so contributors
+This page maps the actual NeuralPy 1.0.0 repository layout so contributors
 know where code, tests, examples and documentation belong. It reflects the
 source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 
@@ -17,7 +17,7 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ├── MANIFEST.in                    # files included in source distributions
 ├── .gitignore                     # virtualenvs, caches, build outputs, checkpoints
 ├── docs/                          # Markdown guides (including this file)
-├── numpyforge/                    # installable Python package
+├── neuralpy/                      # installable Python package
 ├── tests/                         # pytest suite (787 tests at v1.0.0)
 ├── examples/                      # runnable example scripts
 ├── benchmarks/                    # benchmark scripts and recorded JSON results
@@ -26,14 +26,14 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ```
 
 `setuptools.build_meta` (`setuptools>=77.0`) is the build backend and finds
-packages matching `numpyforge*`. `numpyforge/py.typed` ships as package data.
+packages matching `neuralpy*`. `neuralpy/py.typed` ships as package data.
 The only runtime dependency is `numpy>=1.24`; extras are `dev` (`pytest>=7.0`)
 and `build` (`build>=1.0`, `wheel`, `setuptools>=77.0`).
 
-## `numpyforge/` package tree
+## `neuralpy/` package tree
 
 ```text
-numpyforge/
+neuralpy/
 ├── __init__.py               # re-exports 249 public names; __version__ = "1.0.0"
 ├── py.typed                  # PEP 561 marker
 ├── core/                     # parameter.py, layer.py, model.py, operations.py,
@@ -59,7 +59,7 @@ numpyforge/
                               # pruning.py, quantization.py
 ```
 
-### Core (`numpyforge/core`)
+### Core (`neuralpy/core`)
 
 - `parameter.py`: `Parameter` holds float `data`, accumulated `grad`,
   `requires_grad`, `decay`, `name`, and an optional pruning `mask`.
@@ -140,7 +140,7 @@ numpyforge/
 build on core; architectures, training, parallel, profiling and data compose
 them. There is no autodiff engine: every backward pass is hand-written.
 
-The top-level `numpyforge/__init__.py` imports and re-exports public symbols
+The top-level `neuralpy/__init__.py` imports and re-exports public symbols
 from all subpackages and defines `__all__` (249 names at 1.0.0). Each subpackage
 defines its own `__all__`; `tests/test_packaging.py` asserts names are unique,
 importable, and also present at the top level.
@@ -162,7 +162,7 @@ importable, and also present at the top level.
   `results/all_benchmarks.json`.
 - `legacy/`: untouched `neural_network.py` and `main.py` plus `iris_model.npz`
   and `iris_preprocessing.npz`. Tests assert the legacy scripts do not import
-  `numpyforge` and that `NeuralNetwork` reproduces the legacy Iris logits.
+  `neuralpy` and that `NeuralNetwork` reproduces the legacy Iris logits.
 - `audit/`: `BUG_AUDIT_REPORT.md`, `BUG_SUMMARY.md`, `BASELINE_REPORT.md`,
   `REMEDIATION_PLAN.md`, `TEST_COVERAGE_GAPS.md`, `PROGRESS.md`,
   `AUDIT_EXECUTION_LOG.md`, and `evidence/`.

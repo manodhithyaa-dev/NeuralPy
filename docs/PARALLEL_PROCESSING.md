@@ -1,6 +1,6 @@
 # Parallel Processing
 
-`numpyforge.parallel` provides execution backends plus three parallel helpers:
+`neuralpy.parallel` provides execution backends plus three parallel helpers:
 data-parallel gradient/training (`DataParallelRunner`), parallel prediction
 (`InferenceParallel`) and sparse MoE expert parallelism
 (`ExpertParallelExecutor`). All parallelism is over NumPy arrays; there is no
@@ -13,7 +13,7 @@ See also: [Training Guide](TRAINING_GUIDE.md), [MoE Guide](MOE_GUIDE.md),
 ## Backends
 
 ```python
-from numpyforge.parallel import (
+from neuralpy.parallel import (
     SequentialBackend, ThreadBackend, MultiprocessingBackend,
     make_backend, default_num_workers, shard_indices,
 )
@@ -74,8 +74,8 @@ the same runner for training.
 
 ```python
 import numpy as np
-import numpyforge as nf
-from numpyforge.parallel import DataParallelRunner, InferenceParallel
+import neuralpy as nf
+from neuralpy.parallel import DataParallelRunner, InferenceParallel
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(64, 8))
@@ -112,7 +112,7 @@ unpickled copies. The model must be picklable for `backend="process"`. Use
 ## Expert parallelism for MoE
 
 ```python
-from numpyforge.parallel import ExpertParallelExecutor
+from neuralpy.parallel import ExpertParallelExecutor
 
 expert_parallel = ExpertParallelExecutor(num_workers=2, backend="thread")
 layer = nf.MoELayer(

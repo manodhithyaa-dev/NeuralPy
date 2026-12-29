@@ -1,8 +1,8 @@
 # Compatibility
 
 This document records the supported and verified environments, packaging
-details and serialization/API compatibility of NumPyForge 1.0.0. It is grounded
-in `pyproject.toml`, `numpyforge/core/serialization.py` and the audit reports.
+details and serialization/API compatibility of NeuralPy 1.0.0. It is grounded
+in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
 
 ## Python
 
@@ -16,30 +16,42 @@ in `pyproject.toml`, `numpyforge/core/serialization.py` and the audit reports.
 
 * Runtime dependency: `numpy>=1.24` — the only runtime dependency.
 * Tested with NumPy 2.5.5.
-* NumPyForge does not use NumPy's legacy global random state; it uses
+* NeuralPy does not use NumPy's legacy global random state; it uses
   `numpy.random.Generator` and `numpy.random.SeedSequence`.
 
 ## Platform and packaging
 
 * **Pure Python, no compiled extensions.** The built wheel is
   platform-independent (`py3-none-any`).
-* Build backend: `setuptools>=77.0`; packages matched by `numpyforge*`;
+* Build backend: `setuptools>=77.0`; packages matched by `neuralpy*`;
   `py.typed` is included (PEP 561 marker).
-* Distribution name `numpyforge`, version `1.0.0`, MIT license.
+* Distribution name `neuralpy`, version `1.0.0`, MIT license.
+* Project URLs: <https://github.com/manodhithyaa-dev/NeuralPy>.
+* **PyPI availability (checked 2026-12-29):** the distribution name `neuralpy`
+  is already used on PyPI by an unrelated package (`neuralpy` 1.3.0). This
+  project is not published to PyPI; a different index name or resolving the
+  name conflict is required before publishing.
 * Optional extras: `dev` (`pytest>=7.0`) and `build` (`build>=1.0`, `wheel`,
   `setuptools>=77.0`).
+* **Import name:** `neuralpy` (renamed from the pre-release `numpyforge`
+  package; no `numpyforge` compatibility package is shipped).
 * Process parallelism uses the `spawn` start method, which is compatible with
   Windows and avoids fork-related NumPy/BLAS issues.
 
 ## Serialization formats
 
-`numpyforge/core/serialization.py` defines the native format:
+`neuralpy/core/serialization.py` defines the native format:
 
 * A standard `.npz` archive (no pickle). Keys are `state/<name>` (parameters
   and buffers), `opt/<name>/<field>` (optional optimizer state),
   `mask/<name>` (optional pruning masks) and `__meta__` (a JSON document).
-* `save_model` rejects any extension other than `.npz`.
-* Loading uses `np.load(..., allow_pickle=False)`.
+* `save_model` writes `"format": "neuralpy"` in the JSON metadata and rejects
+  any extension other than `.npz`.
+* Loading uses `np.load(..., allow_pickle=False)`. Archives created under the
+  old `"format": "numpyforge"` metadata value remain loadable.
+* Training checkpoints written by `save_training_checkpoint` use
+  `"format": "neuralpy.checkpoint"`; `load_training_checkpoint` also accepts
+  the historical `"numpyforge.checkpoint"` identifier.
 * **Legacy compatibility:** the original `legacy/neural_network.py` key format
   (`0_W`, `0_b`, `2_gamma`, `2_mean`, ...) is mapped on load by
   `_extract_state`, so old checkpoints can be read with

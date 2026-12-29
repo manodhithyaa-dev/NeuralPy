@@ -1,4 +1,4 @@
-# NumPyForge Development Status
+# NeuralPy Development Status
 
 **Status:** Phase 13 complete — all planned features implemented, tested,
 benchmarked, documented and packaged.
@@ -11,7 +11,7 @@ but only Python 3.14.4 was executed in this environment.)
 
 ## Completed work
 
-### Phase 1 — Core engine (`numpyforge/core/`)
+### Phase 1 — Core engine (`neuralpy/core/`)
 
 - `Parameter` with data, accumulated gradients, `requires_grad`, `decay` flag,
   optional boolean pruning mask, `zero_grad`, `apply_mask`, `copy`.
@@ -31,7 +31,7 @@ but only Python 3.14.4 was executed in this environment.)
   checks (`numerical_gradient`, `grad_check_layer`, `grad_check_model`),
   `.npz` serialization without pickle plus legacy key mapping.
 
-### Phase 2 — Layers (`numpyforge/layers/`)
+### Phase 2 — Layers (`neuralpy/layers/`)
 
 `Dense`, `ReLU`, `LeakyReLU`, `Sigmoid`, `Tanh`, `Softmax`, `GELU`, `Identity`,
 `Dropout`, `BatchNorm`, `LayerNorm`, `Flatten`, `Conv2D` (groups, stride,
@@ -48,7 +48,7 @@ padding, dilation, channels-last), `MaxPool2D`, `AvgPool2D`,
   momentum), `Adam`, `AdamW` (decoupled decay), gradient norm/value clipping,
   optimizer registry with aliases.
 
-### Phase 4 — Architectures (`numpyforge/architectures/`)
+### Phase 4 — Architectures (`neuralpy/architectures/`)
 
 - MLP family: `MLP`, `DeepMLP`, `WideMLP`, `ResidualMLP`,
   `FullyConnectedClassifier`, `FullyConnectedRegressor`.
@@ -61,7 +61,7 @@ padding, dilation, channels-last), `MaxPool2D`, `AvgPool2D`,
 - Architecture registry (`register/get/list/create_architecture`) with aliases
   and config round-tripping.
 
-### Phase 5 — Mixture-of-Experts engine (`numpyforge/moe/`)
+### Phase 5 — Mixture-of-Experts engine (`neuralpy/moe/`)
 
 Router, Expert, custom expert factories, top-k/top-1/top-2/soft routing, sparse
 and dense dispatch (forward/backward), Switch-style load-balancing auxiliary
@@ -69,7 +69,7 @@ loss, routing metrics (expert load, utilisation, load imbalance, NMI,
 specialisation, routing statistics, visualisation data), `MoELayer` with
 cached backward, routing stats accessors and validation.
 
-### Phase 6 — Parallel backends (`numpyforge/parallel/`)
+### Phase 6 — Parallel backends (`neuralpy/parallel/`)
 
 Sequential, thread and spawn-context multiprocessing backends with order
 preservation; `make_backend`/`default_num_workers`; `DataParallelRunner`
@@ -78,7 +78,7 @@ validation, closed-pool errors); `InferenceParallel` (weight sync before each
 call, batch sharding, order preservation); `ExpertParallelExecutor` for sparse
 top-k MoE; module-level spawn-safe worker functions.
 
-### Phase 7 — Training system (`numpyforge/training/`)
+### Phase 7 — Training system (`neuralpy/training/`)
 
 `Trainer`, `History` (list-compatible plus `.history`/`.best`/`.best_epoch`),
 callbacks (`ModelCheckpoint`, `CSVLogger`, `LambdaCallback`,
@@ -100,7 +100,7 @@ metrics (`Accuracy`, `BinaryAccuracy`, `MeanSquaredError`,
 - Timing benchmarks, memory accounting, layer profiler
   (`profiling/benchmarks.py`, `memory.py`, `profiler.py`).
 
-### Phase 9 — Data loading (`numpyforge/data/`)
+### Phase 9 — Data loading (`neuralpy/data/`)
 
 `Dataset`/`ArrayDataset` (with stratified split)/`Subset`/`CSVDataset`/
 `load_csv`, `DataLoader`, `StandardScaler`, `MinMaxScaler`, `LabelEncoder`,
@@ -108,7 +108,7 @@ metrics (`Accuracy`, `BinaryAccuracy`, `MeanSquaredError`,
 augmentations (`random_horizontal_flip`, `random_translate`, `gaussian_noise`,
 `mixup`, `augment_batch`).
 
-### Phase 10 — Validation/utilities (`numpyforge/utils/`)
+### Phase 10 — Validation/utilities (`neuralpy/utils/`)
 
 Input validators, seeded RNG helpers, logging helpers, pruning and quantization
 utilities (also re-exported at top level).
@@ -121,7 +121,7 @@ utilities (also re-exported at top level).
   `iris_legacy.py`, `regression_mlp.py`, `classification_mlp.py`,
   `cnn_demo.py`, `autoencoder_vae.py`, `moe_demo.py`,
   `parallel_training.py`, `pruning_quantization_profiling.py`.
-- `pyproject.toml` (setuptools, name `numpyforge`, version `1.0.0`, NumPy as
+- `pyproject.toml` (setuptools, name `neuralpy`, version `1.0.0`, NumPy as
   only runtime dependency, `py.typed` package data, pytest config).
 - Original `neural_network.py`, `main.py`, `iris_model.npz`,
   `iris_preprocessing.npz` preserved untouched in `legacy/` (see the legacy
@@ -171,8 +171,8 @@ Bugs found and fixed during testing (all in new code, not the legacy files):
 - `core/operations.py`: removed a dead duplicate `raise` statement.
 - `core/model.py`: `NeuralNetwork(layers, loss=...)` defaults to `Adam` when no
   optimizer is supplied (restores original legacy behaviour).
-- `numpyforge/__init__.py`: top-level exports expanded from 208 to 249 so that
-  every public sub-package export is also importable from `numpyforge`.
+- `neuralpy/__init__.py`: top-level exports expanded from 208 to 249 so that
+  every public sub-package export is also importable from `neuralpy`.
 
 ### Phase 13 — Benchmarks (`benchmarks/`)
 
@@ -236,11 +236,11 @@ Commands run successfully in `.venv`:
 
 ```bash
 .venv/bin/python -m build
-# -> dist/numpyforge-1.0.0-py3-none-any.whl (~188 KB, 84 files)
-# -> dist/numpyforge-1.0.0.tar.gz (~354 KB, 145 entries)
+# -> dist/neuralpy-1.0.0-py3-none-any.whl (~188 KB, 84 files)
+# -> dist/neuralpy-1.0.0.tar.gz (~354 KB, 145 entries)
 ```
 
-- Wheel contains 84 files including `numpyforge/py.typed`, the MIT license in
+- Wheel contains 84 files including `neuralpy/py.typed`, the MIT license in
   dist-info and the updated README metadata; no `tests/` in the wheel.
 - `MANIFEST.in` makes the sdist self-contained for contributors: in addition
   to the package it ships `tests/`, `docs/`, `examples/`, `benchmarks/`,
@@ -249,20 +249,20 @@ Commands run successfully in `.venv`:
   `LICENSE` and `DEVELOPMENT_STATUS.md`.
 - Wheel installed into a brand-new clean virtual environment
   (`/tmp/opencode/legacy-audit/venv-wheel`, NumPy and pytest pulled from PyPI)
-  and tested from outside the repository: `numpyforge` resolved to the venv
+  and tested from outside the repository: `neuralpy` resolved to the venv
   `site-packages`, version `1.0.0`; required import paths, MLP and SparseMoE
   training, and evaluation all worked. The wheel contains no `legacy/`,
   `tests/`, or `docs/` directories.
 - The unpacked sdist was tested in that clean environment: all **487 tests
-  passed** from the extracted `numpyforge-1.0.0/` tree with the local package
+  passed** from the extracted `neuralpy-1.0.0/` tree with the local package
   imported. The legacy compatibility tests (`TestLegacyArtefacts`,
   `test_legacy_iris_checkpoint_loads`, `test_legacy_batchnorm_buffer_mapping`
   and `test_inference_parallel_on_pretrained_legacy_iris_model`) passed there
   as well, and `examples/iris_legacy.py` reported
-  `Max |numpyforge - legacy| logits: 0.000e+00`.
-- The `.venv` keeps **NumPyForge installed in editable mode** (resolves to the
+  `Max |neuralpy - legacy| logits: 0.000e+00`.
+- The `.venv` keeps **NeuralPy installed in editable mode** (resolves to the
   repository source from `/tmp`). Generated `build/`, `dist/` and
-  `numpyforge.egg-info/` are not kept in the working tree; they are ignored by
+  `neuralpy.egg-info/` are not kept in the working tree; they are ignored by
   `.gitignore` and recreated by `python -m build`.
 
 ## Repository cleanup audit (2026-12-28)
@@ -279,9 +279,9 @@ Deleted (all recoverable from the baseline commit or regenerated on demand):
 - `requirements.txt` — stale legacy duplicate of `pyproject.toml` dependency
   metadata (`datasets` was only needed by the untouched `legacy/main.py`);
   nothing in the package, tests, examples or docs imports/reads it.
-- `dist/numpyforge-1.0.0-*.{whl,tar.gz}` — old pre-cleanup build outputs;
+- `dist/neuralpy-1.0.0-*.{whl,tar.gz}` — old pre-cleanup build outputs;
   rebuilt and verified after cleanup, then removed from the working tree.
-- Generated `build/`, `numpyforge.egg-info/`, `.pytest_cache/` and every
+- Generated `build/`, `neuralpy.egg-info/`, `.pytest_cache/` and every
   `__pycache__/` directory (including the root
   `__pycache__/neural_network.cpython-314.pyc`).
 
@@ -314,7 +314,7 @@ installed wheel, while `MANIFEST.in` includes it in the sdist so legacy tests
 run from the extracted source distribution. References were updated in
 `examples/iris_legacy.py`, `tests/test_packaging.py`, `tests/test_core.py`,
 `tests/test_parallel.py`, `MANIFEST.in`, `README.md`, `docs/architecture.md`,
-`docs/guides.md`, two docstring/comment references in `numpyforge/core/`, and
+`docs/guides.md`, two docstring/comment references in `neuralpy/core/`, and
 this file. Legacy file contents and checkpoint-loading behaviour are unchanged. After
 relocation: all 487 tests and all 8 examples passed; wheel/sdist builds,
 clean-venv installation, and legacy compatibility tests from the unpacked
@@ -362,7 +362,7 @@ These are deliberate, documented boundaries — not hidden failures:
    compatibility fixtures live untouched in `legacy/` and are not part of the
    installed wheel (they are included in the sdist for tests). Legacy scripts
    such as `legacy/main.py` therefore require a repository checkout or
-   extracted sdist. `numpyforge.load_model` rejects metadata-less legacy
+   extracted sdist. `neuralpy.load_model` rejects metadata-less legacy
    archives; construct the matching `NeuralNetwork` and call `.load()` (or
    `load_model_weights`). The untouched `legacy/main.py` still requires the
    HuggingFace `datasets` package and network access for the Iris dataset, and
@@ -389,7 +389,7 @@ These are deliberate, documented boundaries — not hidden failures:
   overwritten gradients, decoupled decay in `Adam`, missing validation, etc.)
   remain in those files;
   see [docs/architecture.md](docs/architecture.md#legacy-compatibility-and-fixes)
-  for the full list and how NumPyForge addresses them.
+  for the full list and how NeuralPy addresses them.
 
 ## Remaining work / possible future improvements
 

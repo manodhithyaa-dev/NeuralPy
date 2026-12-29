@@ -1,7 +1,7 @@
 # Mixture-of-Experts Guide
 
-NumPyForge implements sparse, dense and soft Mixture-of-Experts (MoE) layers in
-`numpyforge/moe/`. A linear-gated `Router` produces per-expert probabilities and
+NeuralPy implements sparse, dense and soft Mixture-of-Experts (MoE) layers in
+`neuralpy/moe/`. A linear-gated `Router` produces per-expert probabilities and
 the layer combines expert outputs as
 `y = sum_{e in top-k(x)} g_e(x) * Expert_e(x)`.
 
@@ -13,7 +13,7 @@ See also: [Layers](LAYERS.md), [Training Guide](TRAINING_GUIDE.md),
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(64, 8))
@@ -127,7 +127,7 @@ build_expert_factory(input_dim, output_dim, hidden_dims, activation="relu",
   accept a `seed` keyword (and has no `**kwargs`), it is called as
   `factory(index)`.
 
-Routing helpers in `numpyforge.moe`:
+Routing helpers in `neuralpy.moe`:
 
 | Function | Behaviour |
 | --- | --- |

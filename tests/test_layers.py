@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge.core.operations import (
+import neuralpy as nf
+from neuralpy.core.operations import (
     col2im,
     conv_output_size,
     conv2d_backward,
@@ -17,8 +17,8 @@ from numpyforge.core.operations import (
     sigmoid,
     softmax,
 )
-from numpyforge.core.serialization import layer_from_config, layer_to_config
-from numpyforge.layers import (
+from neuralpy.core.serialization import layer_from_config, layer_to_config
+from neuralpy.layers import (
     AvgPool2D,
     BatchNorm,
     Conv2D,

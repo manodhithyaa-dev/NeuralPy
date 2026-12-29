@@ -1,6 +1,6 @@
 # Development Setup
 
-How to set up, verify and work in the NumPyForge repository. Every command and
+How to set up, verify and work in the NeuralPy repository. Every command and
 version below is grounded in `pyproject.toml`, `MANIFEST.in`, the prepared
 `.venv`, and the current test suite.
 
@@ -11,7 +11,7 @@ version below is grounded in `pyproject.toml`, `MANIFEST.in`, the prepared
 | Python | 3.14.4 (`.venv/bin/python`) |
 | NumPy | 2.5.5 |
 | pytest | 9.2.0 |
-| NumPyForge | 1.0.0, installed editable from this checkout |
+| NeuralPy | 1.0.0, installed editable from this checkout |
 
 `pyproject.toml` declares `requires-python = ">=3.9"`, classifiers for Python
 3.9–3.14, and the single runtime dependency `numpy>=1.24`. Only Python 3.14.4
@@ -24,8 +24,8 @@ From the repository root:
 
 ```bash
 .venv/bin/python --version
-.venv/bin/python -c "import numpy, pytest, numpyforge; print(numpy.__version__, pytest.__version__, numpyforge.__version__)"
-.venv/bin/python -m pip show numpyforge     # editable project location
+.venv/bin/python -c "import numpy, pytest, neuralpy; print(numpy.__version__, pytest.__version__, neuralpy.__version__)"
+.venv/bin/python -m pip show neuralpy     # editable project location
 .venv/bin/python -m pytest -q               # 787 passed in ~6 s
 ```
 
@@ -78,8 +78,8 @@ non-passing tests; and any `DeprecationWarning` raised during a test becomes an
 error, so use current NumPy APIs.
 
 Build configuration: backend `setuptools.build_meta` (`setuptools>=77.0`);
-`[tool.setuptools.packages.find]` includes `numpyforge*` only;
-`[tool.setuptools.package-data]` ships `numpyforge/py.typed`.
+`[tool.setuptools.packages.find]` includes `neuralpy*` only;
+`[tool.setuptools.package-data]` ships `neuralpy/py.typed`.
 
 ### Tooling that is NOT configured
 
@@ -90,7 +90,7 @@ present them as enforced or required. For a quick syntax check before running
 tests you may use:
 
 ```bash
-.venv/bin/python -m compileall -q numpyforge tests
+.venv/bin/python -m compileall -q neuralpy tests
 ```
 
 Adding a linter, formatter or type checker would be a separate, explicitly
@@ -140,8 +140,8 @@ dependency).
 and recursively `docs/*.md`, `examples/*.py`, `benchmarks/*.py`/`*.json` and
 `tests/*.py`. New Markdown docs and tests are therefore shipped automatically,
 but `CONTRIBUTING.md`/`DEVELOPMENT_SETUP.md` are not explicitly listed, and
-wheels exclude `legacy/` (it is not under `numpyforge/`).
-`numpyforge/py.typed` is included via package data.
+wheels exclude `legacy/` (it is not under `neuralpy/`).
+`neuralpy/py.typed` is included via package data.
 
 `tests/test_packaging.py` verifies the version (`1.0.0`), `py.typed`, public
 exports, registries, `pyproject.toml` metadata, required docs, example/benchmark
@@ -153,12 +153,12 @@ exports or docs.
 ```bash
 .venv/bin/python -m pip install ".[build]"
 .venv/bin/python -m build
-# -> dist/numpyforge-1.0.0-py3-none-any.whl
-# -> dist/numpyforge-1.0.0.tar.gz
+# -> dist/neuralpy-1.0.0-py3-none-any.whl
+# -> dist/neuralpy-1.0.0.tar.gz
 ```
 
 This is optional for normal contributions. The wheel is pure Python
-(`py3-none-any`) and includes `numpyforge/py.typed` plus the license metadata.
+(`py3-none-any`) and includes `neuralpy/py.typed` plus the license metadata.
 
 ## First contribution checklist
 

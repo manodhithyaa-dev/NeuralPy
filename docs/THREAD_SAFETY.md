@@ -1,9 +1,9 @@
 # Thread Safety
 
-NumPyForge **does not claim general thread safety**. This document states
+NeuralPy **does not claim general thread safety**. This document states
 precisely what is safe, what is not, and why. It is grounded in
-`numpyforge/core/layer.py`, `numpyforge/moe/moe.py` and the modules under
-`numpyforge/parallel/`.
+`neuralpy/core/layer.py`, `neuralpy/moe/moe.py` and the modules under
+`neuralpy/parallel/`.
 
 ## Separate instances are independent
 
@@ -17,7 +17,7 @@ Many layers cache forward state on `self` and must **not** be used concurrently
 by multiple threads:
 
 * `MoELayer` stores `_cache`, `last_routing` and `_aux_loss` on `self`
-  (`numpyforge/moe/moe.py`).
+  (`neuralpy/moe/moe.py`).
 * `BatchNorm` stores `_cache`; `LayerNorm` stores `_cache`.
 * `Dropout` stores `mask`; `ReLU` / `LeakyReLU` / `Sigmoid` store their forward
   mask or output.
@@ -36,7 +36,7 @@ per instance, or use separate replicas.
 
 ## Execution backends
 
-`numpyforge/parallel/backend.py` defines three backends:
+`neuralpy/parallel/backend.py` defines three backends:
 
 * **`SequentialBackend`** — runs everything inline on the calling thread.
 * **`ThreadBackend`** — a persistent `ThreadPoolExecutor`; `pool.map` preserves
@@ -56,7 +56,7 @@ concurrent draws from the same generator have no defined ordering, and
 
 ## `DataParallelRunner`
 
-`numpyforge/parallel/data_parallel.py`:
+`neuralpy/parallel/data_parallel.py`:
 
 * `backend="thread"` keeps deep-copied replicas and synchronises weights from
   the master before every call; only gradients are returned and the optimizer
@@ -76,7 +76,7 @@ concurrent draws from the same generator have no defined ordering, and
 
 ## `ExpertParallelExecutor`
 
-`numpyforge/parallel/expert_parallel.py`:
+`neuralpy/parallel/expert_parallel.py`:
 
 * `backend="thread"` shares experts with the caller. Each active expert runs at
   most once per forward, so expert caches are not touched concurrently within a

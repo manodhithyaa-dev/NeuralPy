@@ -2,7 +2,7 @@
 
 Optimizers update `Parameter.data` in place using accumulated `Parameter.grad`.
 All built-in optimizers derive from `Optimizer` in
-`numpyforge/optimizers/base.py` and register string aliases so models can be
+`neuralpy/optimizers/base.py` and register string aliases so models can be
 compiled with names like `"adam"` or `"sgd"`.
 
 ## 1. The `Optimizer` base class
@@ -39,7 +39,7 @@ Guidelines from the built-in optimizers:
   `buf = state.get("momentum_buffer"); if buf is None: ...`) so `state_dict()`
   is empty before the first step and memory accounting reports actual usage.
 - Use `self.lr` (schedulers may change it) and respect `param.decay`.
-- Validate hyperparameters in `__init__` using `numpyforge.utils.validation`
+- Validate hyperparameters in `__init__` using `neuralpy.utils.validation`
   (`check_nonnegative_finite`, `check_positive_finite`, etc.) or the base
   module's internal validators.
 - Implement `get_config()` returning a JSON-serializable dict of all constructor
@@ -57,8 +57,8 @@ Guidelines from the built-in optimizers:
 ```python
 import numpy as np
 
-from numpyforge import Optimizer, register_optimizer
-from numpyforge.utils.validation import check_nonnegative_finite
+from neuralpy import Optimizer, register_optimizer
+from neuralpy.utils.validation import check_nonnegative_finite
 
 
 class SignSGD(Optimizer):
@@ -98,7 +98,7 @@ Using and verifying it:
 
 ```python
 import numpy as np
-from numpyforge import Dense, Sequential, get_optimizer, list_optimizers
+from neuralpy import Dense, Sequential, get_optimizer, list_optimizers
 
 assert "sign_sgd" in list_optimizers()
 opt = get_optimizer("sign_sgd", lr=0.1, momentum=0.9)
@@ -132,11 +132,11 @@ resolves the alias if registered before compiling.
 
 ## 4. Adding an optimizer to the package
 
-1. Add `numpyforge/optimizers/<name>.py` with the class and module `__all__`.
-2. Import it in `numpyforge/optimizers/__init__.py`, add it to `__all__`, and
+1. Add `neuralpy/optimizers/<name>.py` with the class and module `__all__`.
+2. Import it in `neuralpy/optimizers/__init__.py`, add it to `__all__`, and
    call `register_optimizer("<alias>", YourOptimizer)` there (built-ins register
    at import time: `sgd`, `rmsprop`, `rms_prop`, `adam`, `adamw`).
-3. Re-export from `numpyforge/__init__.py` and add to top-level `__all__`;
+3. Re-export from `neuralpy/__init__.py` and add to top-level `__all__`;
    `tests/test_packaging.py` asserts every subpackage export is available at top
    level.
 4. Add tests in `tests/test_losses_optimizers.py` for update math,
@@ -148,7 +148,7 @@ resolves the alias if registered before compiling.
 
 `Model.save()`/`save_model` write optimizer state under
 `opt/<param name>/<field>` and metadata under `__meta__`. The metadata tables in
-`numpyforge/core/serialization.py` (`_optimizer_to_meta` /
+`neuralpy/core/serialization.py` (`_optimizer_to_meta` /
 `_optimizer_from_meta`) recognize only the four built-in classes `SGD`,
 `RMSProp`, `Adam`, `AdamW` by class name. Registering a custom optimizer does
 **not** extend those tables, so `load_model(path)` will not reconstruct it or

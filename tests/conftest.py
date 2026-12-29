@@ -1,4 +1,4 @@
-"""Shared fixtures and helpers for the NumPyForge test suite."""
+"""Shared fixtures and helpers for the NeuralPy test suite."""
 
 from __future__ import annotations
 

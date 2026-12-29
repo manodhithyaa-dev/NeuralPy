@@ -1,6 +1,6 @@
 """Optional external PyTorch baseline (only runs when PyTorch is installed).
 
-NumPyForge itself never imports PyTorch.  This standalone script builds the
+NeuralPy itself never imports PyTorch.  This standalone script builds the
 same MLP as ``bench_parallel.make_training_model`` in PyTorch and trains it on
 the same deterministic data for the same number of epochs, purely as an
 external reference point.  If PyTorch is not installed it prints a skip

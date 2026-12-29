@@ -1,12 +1,12 @@
 # Checkpoints and Serialization
 
-NumPyForge saves models and training state as **`.npz` archives** — standard
+NeuralPy saves models and training state as **`.npz` archives** — standard
 NumPy archives containing arrays plus a JSON metadata string. **No pickle is
 used**, and non-`.npz` extensions are rejected.
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 ```
 
 ## Archive layout
@@ -21,7 +21,7 @@ import numpyforge as nf
 `save_model` writes `state/`, `mask/`, `opt/` and `__meta__`. A training
 checkpoint additionally stores the epoch, history, scheduler state, scalar
 callback state and RNG state inside `__meta__` (with
-`"format": "numpyforge.checkpoint"`).
+`"format": "neuralpy.checkpoint"`).
 
 ## Model save / load
 

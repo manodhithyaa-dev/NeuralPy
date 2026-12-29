@@ -1,6 +1,6 @@
-# Contributing to NumPyForge
+# Contributing to NeuralPy
 
-NumPyForge 1.0.0 is a pure-NumPy neural-network framework with an explicit
+NeuralPy 1.0.0 is a pure-NumPy neural-network framework with an explicit
 `forward`/`backward` design and **no autodiff engine**. Contributions are
 welcome: bug fixes, regression tests, documentation, examples, and new
 layers/optimizers. Because the stack is small and readable, every change should
@@ -29,16 +29,16 @@ be easy to follow, numerically verified, and covered by tests.
 1. **NumPy is the only runtime dependency.** `pyproject.toml` pins
    `numpy>=1.24`, and `tests/test_packaging.py` asserts the dependency list has
    exactly one entry. Do not add runtime dependencies or import PyTorch /
-   TensorFlow from `numpyforge/`.
+   TensorFlow from `neuralpy/`.
 2. **Keep `forward` and `backward` hand-written and consistent.** Every
    differentiable layer implements `backward` and must pass numerical gradient
    checks. There is no computation graph to fall back on.
 3. **Do not break legacy compatibility.** `legacy/neural_network.py`,
    `legacy/main.py` and the Iris fixtures are untouched references checked by
-   the packaging tests. `numpyforge.NeuralNetwork` must keep loading
+   the packaging tests. `neuralpy.NeuralNetwork` must keep loading
    `legacy/iris_model.npz` and reproducing its logits.
 4. **Respect the package layout and exports.** Every public name exported by a
-   subpackage must also be importable from the top-level `numpyforge` package;
+   subpackage must also be importable from the top-level `neuralpy` package;
    `tests/test_packaging.py` verifies uniqueness and availability.
 5. **Tests are required.** A fix should include a test that fails before the fix
    and passes after it. Run the full suite before submitting.
@@ -70,7 +70,7 @@ want to add one, do it in a separate, clearly explained change. Until then,
 rely on the test suite, careful review, and an optional syntax check:
 
 ```bash
-.venv/bin/python -m compileall -q numpyforge tests
+.venv/bin/python -m compileall -q neuralpy tests
 ```
 
 ## Adding or changing functionality
@@ -81,8 +81,8 @@ Follow [docs/ADDING_NEW_LAYERS.md](docs/ADDING_NEW_LAYERS.md). In short:
 subclass `Layer`/`Module`, assign `Parameter` attributes so they register
 automatically, implement `forward(self, x, training=None)` and
 `backward(self, grad)` with matching shapes, accumulate into `.grad`, implement
-`get_config()`, export the class from `numpyforge/layers/__init__.py`, and add
-its name to `_layer_class_map()` in `numpyforge/core/serialization.py` if it
+`get_config()`, export the class from `neuralpy/layers/__init__.py`, and add
+its name to `_layer_class_map()` in `neuralpy/core/serialization.py` if it
 should round-trip through `layer_from_config`. Verify with `grad_check_layer`
 and `grad_check_model`, plus a config round-trip test.
 
@@ -104,8 +104,8 @@ Use the existing registries as the model:
   `register_architecture`; it should provide `get_config()`/`from_config()` so
   `save_model`/`load_model` can rebuild it.
 
-Inspect `numpyforge/losses/__init__.py` and
-`numpyforge/architectures/__init__.py` for current aliases, and check
+Inspect `neuralpy/losses/__init__.py` and
+`neuralpy/architectures/__init__.py` for current aliases, and check
 `tests/test_packaging.py::TestPublicApi` when exporting new names.
 
 ## Tests and regression coverage
@@ -150,7 +150,7 @@ Inspect `numpyforge/losses/__init__.py` and
 - [ ] Inputs and hyperparameters are validated with clear `TypeError` /
       `ValueError` messages, and failures do not leave models half-mutated.
 - [ ] Public changes are exported consistently (`__all__` in the subpackage and
-      top-level `numpyforge/__init__.py`).
+      top-level `neuralpy/__init__.py`).
 - [ ] Serialization/config support is implemented and tested, or explicitly
       documented as unsupported.
 - [ ] No new runtime dependencies and no edits to `legacy/` compatibility

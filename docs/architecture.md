@@ -1,6 +1,6 @@
-# NumPyForge Architecture
+# NeuralPy Architecture
 
-NumPyForge is a pure-NumPy neural-network framework with an explicit
+NeuralPy is a pure-NumPy neural-network framework with an explicit
 forward/backward design (no autodiff engine). Every module is a Python object
 holding NumPy arrays, and backward passes are implemented per module and
 verified against numerical gradients in the test-suite.
@@ -8,7 +8,7 @@ verified against numerical gradients in the test-suite.
 ## Package layout
 
 ```
-numpyforge/
+neuralpy/
 ├── __init__.py          # re-exports the full public API (249 names)
 ├── py.typed             # PEP 561 typing marker
 ├── core/
@@ -178,14 +178,14 @@ into an existing instance and also supports legacy archives:
 
 The original implementation and compatibility fixtures are kept untouched in
 `legacy/`: `legacy/neural_network.py`, `legacy/main.py`,
-`legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`. NumPyForge
+`legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`. NeuralPy
 preserves the legacy layer/optimizer API (`Dense`, `ReLU`, `LeakyReLU`,
 `Sigmoid`, `Tanh`, `Softmax`, `Dropout`, `BatchNorm`, `MSE`,
 `BinaryCrossEntropy`, `CrossEntropy`, `SGD`, `RMSProp`, `Adam`,
 `NeuralNetwork`) and can load `legacy/iris_model.npz`, but intentionally fixes
 several issues:
 
-| Legacy behaviour | Problem | NumPyForge behaviour |
+| Legacy behaviour | Problem | NeuralPy behaviour |
 | --- | --- | --- |
 | One module-global `rng = default_rng(42)` shared by all weight initialisers and dropout masks | Model creation order silently changes weights; two models cannot be seeded independently | Explicit `seed=`/`rng=` arguments, per-module RNGs, `utils.random.set_seed` for global control |
 | Gradient dictionaries overwritten on each backward; no gradient zeroing | Cannot accumulate micro-batches/gradients; stale grads linger | `Parameter.grad` accumulates; `zero_grad()` resets; trainer/optimizer semantics documented |
@@ -200,7 +200,7 @@ several issues:
 
 Notes for users migrating legacy code:
 
-- Legacy `NeuralNetwork.predict(X)` returned raw logits; NumPyForge keeps
+- Legacy `NeuralNetwork.predict(X)` returned raw logits; NeuralPy keeps
   that behaviour (`predict` never applies softmax). Use `Softmax()` on the
   output if you need probabilities.
 - `legacy/iris_model.npz` has weights at indices 0, 2, 5, 7 with
@@ -211,7 +211,7 @@ Notes for users migrating legacy code:
 
 ## Mixture of Experts (MoE)
 
-`numpyforge.moe` separates concerns cleanly:
+`neuralpy.moe` separates concerns cleanly:
 
 - `Router`: linear projection + temperature + softmax/gumbel-free routing
   probabilities, accepting `(..., input_dim)` inputs.
@@ -233,7 +233,7 @@ Notes for users migrating legacy code:
   all experts counted). `auxiliary_loss()` returns
   `aux_loss_weight * aux_loss`. It caches routing information per forward and
   exposes `routing_stats()`, `specialization(labels)`, `visualization_data()`.
-- `ExpertParallelExecutor` in `numpyforge.parallel` can execute experts in
+- `ExpertParallelExecutor` in `neuralpy.parallel` can execute experts in
   parallel: each expert receives only its assigned token rows (top-k sparse
   only); process mode transfers data to workers and returns expert gradients.
 
@@ -244,7 +244,7 @@ Dense and sparse dispatch with the same routing produce identical outputs.
 
 ## Parallel execution
 
-`numpyforge.parallel` defines an execution `Backend` abstraction:
+`neuralpy.parallel` defines an execution `Backend` abstraction:
 
 | Backend | Behaviour |
 | --- | --- |
@@ -340,7 +340,7 @@ archives store float arrays unchanged).
 
 ## Profiling
 
-`numpyforge.profiling` includes:
+`neuralpy.profiling` includes:
 
 - `time_function(fn, repeats=5, warmup=1, name="call", samples=None)` returning
   a `TimingResult` (mean/median/min/max/std ms, totals, per-sample ms and
@@ -364,12 +364,12 @@ archives store float arrays unchanged).
   architectures) report an error entry in `report(..., include_layers=True)`
   instead of failing. `profile_layers` restores buffers after probing.
 
-## Extending NumPyForge
+## Extending NeuralPy
 
 ```python
 import numpy as np
-from numpyforge import Module, Parameter
-from numpyforge.utils.random import get_rng
+from neuralpy import Module, Parameter
+from neuralpy.utils.random import get_rng
 
 class Scale(Module):
     def __init__(self, features, seed=0):
@@ -392,6 +392,6 @@ class Scale(Module):
 ```
 
 Add it to a `Sequential` or subclass `Model`; verify with
-`numpyforge.grad_check_layer(Scale(3), x)` / `grad_check_model(...)`. Register
+`neuralpy.grad_check_layer(Scale(3), x)` / `grad_check_model(...)`. Register
 new losses/optimizers/architectures with `register_loss`, `register_optimizer`
 and `register_architecture` so string aliases and config serialisation work.

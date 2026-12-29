@@ -11,8 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import Autoencoder, VariationalAutoencoder
-from numpyforge.architectures import DenoisingAutoencoder
+from neuralpy import Autoencoder, VariationalAutoencoder
+from neuralpy.architectures import DenoisingAutoencoder
 
 
 def make_manifold(n=400, dim=8, seed=0):

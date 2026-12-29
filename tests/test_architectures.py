@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge import Adam, CrossEntropy, MSE, SGD, Sequential
-from numpyforge.architectures import (
+import neuralpy as nf
+from neuralpy import Adam, CrossEntropy, MSE, SGD, Sequential
+from neuralpy.architectures import (
     Autoencoder,
     BasicCNN,
     CNNClassifier,
@@ -34,7 +34,7 @@ from numpyforge.architectures import (
     list_architectures,
     register_architecture,
 )
-from numpyforge.core.gradients import format_grad_check, grad_check_model
+from neuralpy.core.gradients import format_grad_check, grad_check_model
 
 # --------------------------------------------------------------------- fixtures
 RNG = np.random.default_rng(42)

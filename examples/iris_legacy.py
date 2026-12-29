@@ -1,10 +1,10 @@
-"""Load the legacy SavedModel artefacts with NumPyForge and compare predictions.
+"""Load the legacy SavedModel artefacts with NeuralPy and compare predictions.
 
 The original ``legacy/main.py`` trained ``legacy/neural_network.py`` on the
 Iris dataset and saved raw weight arrays to ``legacy/iris_model.npz`` plus
 feature standardisation statistics to ``legacy/iris_preprocessing.npz``.  This
-example builds the matching NumPyForge model, loads those files and verifies
-that NumPyForge reproduces the legacy implementation's logits exactly on a few
+example builds the matching NeuralPy model, loads those files and verifies
+that NeuralPy reproduces the legacy implementation's logits exactly on a few
 representative inputs.
 
 The raw Iris dataset itself is not shipped with the repository (the legacy
@@ -26,7 +26,7 @@ for _path in (ROOT, LEGACY_DIR):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from numpyforge import Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU
+from neuralpy import Adam, CrossEntropy, Dense, Dropout, NeuralNetwork, ReLU
 
 import neural_network as legacy_nn  # noqa: E402  (original single-file implementation)
 
@@ -88,7 +88,7 @@ def main() -> None:
     legacy_logits = legacy.predict(X)
     diff = float(np.max(np.abs(logits - legacy_logits)))
     predictions = np.argmax(logits, axis=1)
-    print(f"Max |numpyforge - legacy| logits: {diff:.3e}")
+    print(f"Max |neuralpy - legacy| logits: {diff:.3e}")
     assert np.allclose(logits, legacy_logits, atol=1e-12), "legacy compatibility mismatch"
     for row, pred, scores in zip(raw_features, predictions, logits):
         print(

@@ -1,6 +1,6 @@
 # CNN Guide
 
-Convolutional layers and architectures in NumPyForge use a **channels-last
+Convolutional layers and architectures in NeuralPy use a **channels-last
 (NHWC)** layout: inputs are `(N, H, W, C)`. Convolution is implemented with
 `im2col`, which materializes patches and is memory-heavy for large feature maps
 but simple and exact.
@@ -32,7 +32,7 @@ Conv2D(in_channels, out_channels, kernel_size=3, stride=1, padding=0,
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 x = np.random.default_rng(0).normal(size=(2, 8, 8, 3))
 conv = nf.Conv2D(3, 8, kernel_size=3, padding=1, seed=0)
@@ -96,7 +96,7 @@ activation. Pooling reduces `H` and `W` by integer division by `pool_size`.
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(32, 8, 8, 1))
@@ -114,7 +114,7 @@ print(preds.shape)      # (4,)
 
 ## Image augmentation
 
-`numpyforge.data` provides channels-last NHWC helpers for 4-D float batches:
+`neuralpy.data` provides channels-last NHWC helpers for 4-D float batches:
 `random_horizontal_flip`, `random_translate`, `gaussian_noise`, `mixup` and
 `augment_batch` (flip then translate then noise). They accept an optional
 `rng=np.random.default_rng(seed)`; see [Data Pipeline](DATA_PIPELINE.md).

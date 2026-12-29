@@ -1,7 +1,7 @@
 # Regularization
 
 Regularization discourages overfitting by penalizing large weights, injecting
-noise, or smoothing targets. NumPyForge exposes L1/L2 penalties through
+noise, or smoothing targets. NeuralPy exposes L1/L2 penalties through
 `Model.compile`, optimizer weight decay, inverted dropout, normalization
 layers and label smoothing.
 
@@ -30,7 +30,7 @@ The penalty is added to the reported loss by `train_step` and
 `loss_and_gradients`.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 model = nf.Sequential([nf.Dense(4, 3)])
 model.compile(optimizer=nf.SGD(lr=0.1), loss=nf.MSE(), l1=1e-4, l2=1e-3)
 stats = model.loss_and_gradients(np.ones((2, 4)), np.zeros((2, 3)))
@@ -60,7 +60,7 @@ strength=1.0)` and `l2_penalty(parameters, strength=1.0)` are pure value
 helpers.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 p = nf.Parameter(np.array([1.0, -2.0]), name="W")
 pen = nf.L2Regularizer(strength=0.1)
 print(pen.loss(p))        # 0.5 * 0.1 * (1 + 4) = 0.25
@@ -79,7 +79,7 @@ Optimizer `weight_decay` is applied to parameters with `decay=True`:
   is active.
 
 ```python
-import numpyforge as nf
+import neuralpy as nf
 nf.SGD(lr=0.1, weight_decay=1e-4)      # coupled
 nf.AdamW(lr=1e-3, weight_decay=0.01)   # decoupled
 ```
@@ -117,7 +117,7 @@ See [Loss Functions](LOSS_FUNCTIONS.md).
 - `Model.fit(..., early_stopping=...)` and `restore_best_weights=True` stop
   training when validation stops improving and restore the best checkpoint.
 - `clipnorm` / `clipvalue` limit gradient magnitude, improving stability.
-- Data augmentation helpers live in `numpyforge.data`.
+- Data augmentation helpers live in `neuralpy.data`.
 
 ## Honest limitations
 

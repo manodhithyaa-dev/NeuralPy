@@ -1,6 +1,6 @@
-# Getting Started with NumPyForge
+# Getting Started with NeuralPy
 
-NumPyForge is a lightweight, modular neural-network framework built on NumPy.
+NeuralPy is a lightweight, modular neural-network framework built on NumPy.
 It has no deep-learning backend dependency (no PyTorch, TensorFlow or JAX), an
 explicit forward/backward design (no autograd engine), and a small pure-Python
 package that installs from wheel or source.
@@ -38,7 +38,7 @@ If the repository already ships a pre-built virtual environment (`.venv/`),
 you can use it directly:
 
 ```bash
-.venv/bin/python -c "import numpyforge; print(numpyforge.__version__)"
+.venv/bin/python -c "import neuralpy; print(neuralpy.__version__)"
 # 1.0.0
 ```
 
@@ -46,7 +46,7 @@ you can use it directly:
 
 ```bash
 python -m build
-pip install dist/numpyforge-1.0.0-py3-none-any.whl
+pip install dist/neuralpy-1.0.0-py3-none-any.whl
 ```
 
 The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
@@ -56,7 +56,7 @@ The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 print(nf.__version__)   # 1.0.0
 print(len(nf.__all__))  # 249 public names
@@ -68,7 +68,7 @@ print(len(nf.__all__))  # 249 public names
 
 ```python
 import numpy as np
-from numpyforge import MLP
+from neuralpy import MLP
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(256, 4))
@@ -122,7 +122,7 @@ Key facts:
 
 ```python
 import numpy as np
-from numpyforge import MLP
+from neuralpy import MLP
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(200, 3))
@@ -141,7 +141,7 @@ Model files are `.npz` archives with JSON metadata — **no pickle** is used.
 
 ```python
 model.save("checkpoint.npz")               # weights, buffers, config, optimizer
-restored = __import__("numpyforge").load_model("checkpoint.npz")
+restored = __import__("neuralpy").load_model("checkpoint.npz")
 
 model.save("weights_only.npz", include_optimizer=False)
 ```
@@ -161,8 +161,8 @@ with finite differences:
 
 ```python
 import numpy as np
-import numpyforge as nf
-from numpyforge import Module, Parameter, Sequential, Dense, ReLU
+import neuralpy as nf
+from neuralpy import Module, Parameter, Sequential, Dense, ReLU
 
 class Scale(Module):
     def __init__(self, features, seed=0):
@@ -223,7 +223,7 @@ See [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) for details and caveats.
 | Use mixture-of-experts | [docs/MOE_GUIDE.md](docs/MOE_GUIDE.md) |
 | Run training or inference in parallel | [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md), [docs/THREAD_SAFETY.md](docs/THREAD_SAFETY.md) |
 | Profile and benchmark | [docs/PROFILING_AND_BENCHMARKING.md](docs/PROFILING_AND_BENCHMARKING.md) |
-| Develop or extend NumPyForge | [CONTRIBUTING.md](CONTRIBUTING.md), [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), [docs/ADDING_NEW_LAYERS.md](docs/ADDING_NEW_LAYERS.md), [docs/ADDING_NEW_OPTIMIZERS.md](docs/ADDING_NEW_OPTIMIZERS.md) |
+| Develop or extend NeuralPy | [CONTRIBUTING.md](CONTRIBUTING.md), [DEVELOPMENT_SETUP.md](DEVELOPMENT_SETUP.md), [docs/ADDING_NEW_LAYERS.md](docs/ADDING_NEW_LAYERS.md), [docs/ADDING_NEW_OPTIMIZERS.md](docs/ADDING_NEW_OPTIMIZERS.md) |
 | Know the boundaries | [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 | Run the examples | [examples/](examples/) and [USAGE_GUIDE.md](USAGE_GUIDE.md) |
 | Check release status | [CHANGELOG.md](CHANGELOG.md), [audit/RELEASE_READINESS_REPORT.md](audit/RELEASE_READINESS_REPORT.md) |

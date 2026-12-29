@@ -17,11 +17,11 @@ ReLU()
 $$ f(z) = \max(0, z), \qquad f'(z) = \mathbb{1}[z > 0]. $$
 
 `forward` stores the boolean mask `z > 0`; `backward` returns `grad * mask`.
-The derivative is undefined at exactly `z = 0`; NumPyForge treats it as `0`
+The derivative is undefined at exactly `z = 0`; NeuralPy treats it as `0`
 (the mask is strict `>`).
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 relu = nf.ReLU()
 out = relu(np.array([-1.0, 0.0, 2.0]))
 print(out)   # [0. 0. 2.]
@@ -47,7 +47,7 @@ Sigmoid()
 $$ \sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \sigma'(z) = \sigma(z)\,(1 - \sigma(z)). $$
 
 The forward uses the overflow-safe `sigmoid` helper from
-`numpyforge/core/operations.py`, which splits at `z = 0`. `backward` reads
+`neuralpy/core/operations.py`, which splits at `z = 0`. `backward` reads
 the cached output: `grad * out * (1 - out)`.
 
 Use `Sigmoid` for binary outputs **without** `BinaryCrossEntropy`, which
@@ -131,7 +131,7 @@ Names are normalized (lower-cased, `-`/spaces become `_`). Unknown names
 raise `ValueError`.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 act = nf.get_activation("gelu")
 print(act(np.array([0.0, 1.0, -1.0])).round(3))
 ```

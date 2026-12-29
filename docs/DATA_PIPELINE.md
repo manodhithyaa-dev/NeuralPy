@@ -1,13 +1,13 @@
 # Data Pipeline
 
-`numpyforge.data` provides map-style datasets, a mini-batch `DataLoader`,
+`neuralpy.data` provides map-style datasets, a mini-batch `DataLoader`,
 preprocessing transformers, splitting utilities and image augmentations. All
 of it operates on in-memory NumPy arrays.
 
 ```python
 import numpy as np
-import numpyforge as nf
-from numpyforge.data import (
+import neuralpy as nf
+from neuralpy.data import (
     ArrayDataset, Subset, CSVDataset, load_csv, DataLoader,
     StandardScaler, MinMaxScaler, Normalizer, LabelEncoder, OneHotEncoder,
     train_test_split, compute_class_weights,
@@ -124,7 +124,7 @@ imgs, labels = augment_batch(
   noise_std=0.0, rng=None)` — applies flip, translate and noise in sequence.
 
 All helpers accept an explicit `rng` for reproducibility; when omitted they use
-the process-wide NumPyForge generator (`nf.get_global_rng()`).
+the process-wide NeuralPy generator (`nf.get_global_rng()`).
 
 ## See also
 

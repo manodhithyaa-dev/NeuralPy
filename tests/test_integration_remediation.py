@@ -12,9 +12,9 @@ import threading
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge.moe import MoELayer
-from numpyforge.parallel import (
+import neuralpy as nf
+from neuralpy.moe import MoELayer
+from neuralpy.parallel import (
     DataParallelRunner,
     InferenceParallel,
     MultiprocessingBackend,

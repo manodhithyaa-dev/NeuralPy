@@ -1,10 +1,10 @@
 # VAE Guide
 
-`VariationalAutoencoder` (`numpyforge/architectures/vae.py`) is a dense,
+`VariationalAutoencoder` (`neuralpy/architectures/vae.py`) is a dense,
 variational autoencoder trained with a `beta`-weighted ELBO. It is a
 self-supervised model: call `fit(X)` without `y`, or pass `y=X`; targets are
 the inputs themselves. A non-variational `Autoencoder` and
-`DenoisingAutoencoder` live in `numpyforge/architectures/autoencoder.py`.
+`DenoisingAutoencoder` live in `neuralpy/architectures/autoencoder.py`.
 
 See also: [Loss Functions](LOSS_FUNCTIONS.md), [Training Guide](TRAINING_GUIDE.md),
 [Regularization](REGULARIZATION.md), [Neural Networks](NEURAL_NETWORKS.md),
@@ -56,7 +56,7 @@ VariationalAutoencoder(
   decoder; `l1`/`l2` are model regularization strengths passed to `compile`.
 - `seed` seeds module RNGs; the VAE always has a private generator used for
   reparameterization/sampling, so latent sampling does not consume the global
-  NumPyForge RNG.
+  NeuralPy RNG.
 
 ## Inputs and methods
 
@@ -81,7 +81,7 @@ Inputs are 2-D `(batch, input_dim)` float arrays; other shapes raise
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 
 rng = np.random.default_rng(0)
 X = rng.normal(size=(128, 8))

@@ -2,11 +2,11 @@
 
 Compares sequential, thread and process backends of:
 
-* :class:`~numpyforge.parallel.DataParallelRunner` during training of an MLP
+* :class:`~neuralpy.parallel.DataParallelRunner` during training of an MLP
   regression model (identical seed, data, batch order and epochs; shuffle is
   disabled so every configuration performs the exact same arithmetic and the
   final weights must match the sequential reference);
-* :class:`~numpyforge.parallel.InferenceParallel` for batched prediction;
+* :class:`~neuralpy.parallel.InferenceParallel` for batched prediction;
 * the raw execution backends passing a trivial Python function (overhead
   measurement with no NumPy work inside the task).
 
@@ -27,13 +27,13 @@ import numpy as np
 
 from common import accuracy, classification_data, print_table, regression_data, save_results
 
-from numpyforge import MLP
-from numpyforge.parallel import (
+from neuralpy import MLP
+from neuralpy.parallel import (
     DataParallelRunner,
     InferenceParallel,
     make_backend,
 )
-from numpyforge.profiling import time_function
+from neuralpy.profiling import time_function
 
 
 # --------------------------------------------------------------------- training

@@ -1,6 +1,6 @@
-# NumPyForge Architecture
+# NeuralPy Architecture
 
-NumPyForge is a pure-NumPy neural-network framework with an explicit
+NeuralPy is a pure-NumPy neural-network framework with an explicit
 forward/backward design: there is no autograd engine. Every module holds
 NumPy arrays, declares its own parameters/buffers, implements its backward
 pass, and is validated against central finite differences in the test-suite.
@@ -29,7 +29,7 @@ map, see [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 ## 2. Package layout
 
 ```
-numpyforge/
+neuralpy/
 ├── __init__.py          # re-exports 249 public names
 ├── py.typed             # PEP 561 typing marker
 ├── core/                # Module, Layer, Parameter, Model, operations,
@@ -174,7 +174,7 @@ clip_grad_norm_/clip_grad_value_ (optional) ───────► Optimizer.s
 
 ## 6. Mixture of Experts
 
-`numpyforge.moe` implements:
+`neuralpy.moe` implements:
 
 - `Router` with top-k routing, normalization options and load-balancing terms;
 - `Expert` — an MLP block with optional dropout; each hidden layer receives
@@ -243,7 +243,7 @@ parameters are always stored and saved. `MoELayer` caches forward state on
 
 - **New layers:** subclass `Module`, assign `Parameter`/submodule attributes,
   implement `forward`, `backward`, and `get_config`; register in
-  `numpyforge/core/serialization.py` if it must be serializable. See
+  `neuralpy/core/serialization.py` if it must be serializable. See
   [docs/ADDING_NEW_LAYERS.md](docs/ADDING_NEW_LAYERS.md).
 - **New optimizers:** subclass `Optimizer`, implement `_update`, override
   `state_slots` if stateful, register with `register_optimizer`. See

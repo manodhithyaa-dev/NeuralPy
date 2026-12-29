@@ -12,8 +12,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import MLP
-from numpyforge.parallel import DataParallelRunner, InferenceParallel
+from neuralpy import MLP
+from neuralpy.parallel import DataParallelRunner, InferenceParallel
 
 
 def make_model(seed=0):

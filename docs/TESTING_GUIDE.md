@@ -1,6 +1,6 @@
 # Testing Guide
 
-NumPyForge 1.0.0 uses **pytest** only. The suite lives in `tests/` and the
+NeuralPy 1.0.0 uses **pytest** only. The suite lives in `tests/` and the
 reference run in this checkout is:
 
 ```bash
@@ -109,7 +109,7 @@ all-`-inf` rows instead of `NaN`):
 
 ```python
 import numpy as np
-from numpyforge import softmax
+from neuralpy import softmax
 
 
 def test_softmax_all_negative_infinity_row_is_zero_not_nan():
@@ -123,7 +123,7 @@ Example gradient regression pattern:
 
 ```python
 import numpy as np
-from numpyforge import Dense, format_grad_check, grad_check_layer
+from neuralpy import Dense, format_grad_check, grad_check_layer
 
 
 def test_dense_backward_matches_finite_differences():

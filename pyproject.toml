@@ -3,14 +3,14 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "numpyforge"
+name = "neuralpy"
 version = "1.0.0"
 description = "A lightweight, modular neural network framework built on NumPy."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "NumPyForge Contributors" }]
+authors = [{ name = "NeuralPy Contributors" }]
 keywords = ["numpy", "neural-network", "deep-learning", "mixture-of-experts", "framework"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -27,15 +27,20 @@ classifiers = [
 ]
 dependencies = ["numpy>=1.24"]
 
+[project.urls]
+Homepage = "https://github.com/manodhithyaa-dev/NeuralPy"
+Repository = "https://github.com/manodhithyaa-dev/NeuralPy"
+Issues = "https://github.com/manodhithyaa-dev/NeuralPy/issues"
+
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
 build = ["build>=1.0", "wheel", "setuptools>=77.0"]
 
 [tool.setuptools.packages.find]
-include = ["numpyforge*"]
+include = ["neuralpy*"]
 
 [tool.setuptools.package-data]
-numpyforge = ["py.typed"]
+neuralpy = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

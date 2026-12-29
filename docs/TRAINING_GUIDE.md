@@ -1,12 +1,12 @@
 # Training Guide
 
-NumPyForge trains models with mini-batches through a single reusable
+NeuralPy trains models with mini-batches through a single reusable
 `Trainer`. `Model.fit(...)` is a thin wrapper that constructs a `Trainer` and
 calls `trainer.train(X, y)`.
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 ```
 
 ## `Model.fit`
@@ -114,7 +114,7 @@ print(history.best, history.best_epoch)
 ## Callbacks
 
 ```python
-from numpyforge import (
+from neuralpy import (
     Callback, LambdaCallback, ModelCheckpoint, CSVLogger,
     BatchProgressCallback, CheckpointManager, BestModelCheckpoint, EarlyStopping,
 )
@@ -139,7 +139,7 @@ non-finite (e.g. a `val_*` key on a non-validation epoch).
 ## Schedulers
 
 ```python
-from numpyforge import StepLR, ExponentialLR, CosineAnnealingLR, ReduceLROnPlateau, WarmupLR
+from neuralpy import StepLR, ExponentialLR, CosineAnnealingLR, ReduceLROnPlateau, WarmupLR
 
 scheduler = StepLR(model.optimizer, step_size=10, gamma=0.5)
 history = model.fit(X_train, y_train, epochs=50, val=(X_val, y_val), scheduler=scheduler)

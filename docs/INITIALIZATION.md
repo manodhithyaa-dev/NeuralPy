@@ -1,7 +1,7 @@
 # Weight Initialization
 
-Weight initialization determines the starting point of training. NumPyForge
-provides the standard schemes in `numpyforge/core/initialization.py`. Every
+Weight initialization determines the starting point of training. NeuralPy
+provides the standard schemes in `neuralpy/core/initialization.py`. Every
 function accepts an optional `numpy.random.Generator` so initialization is
 deterministic and independent of NumPy's global state; `initialize_weights`
 is the single entry point used by layers.
@@ -81,7 +81,7 @@ initialize_weights(shape, init="he", rng=None, fan_in=None, fan_out=None,
 - `value` sets the fill value for `constant` (default `0.0`).
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 rng = np.random.default_rng(0)
 w = nf.initialize_weights((4, 3), init="he", rng=rng)
 print(w.shape, round(float(w.std()), 4))
@@ -112,7 +112,7 @@ Unknown names raise `ValueError` listing the supported options.
 argument and forward `gain`, `init_scale`/`scale` and `init_value`/`value`:
 
 ```python
-import numpyforge as nf
+import neuralpy as nf
 d = nf.Dense(8, 4, init="xavier", gain=1.0)
 e = nf.Embedding(100, 16, init="normal", init_scale=0.02)
 ```
@@ -123,7 +123,7 @@ e = nf.Embedding(100, 16, init="normal", init_scale=0.02)
 ## Reproducibility
 
 Pass `rng=` (a `numpy.random.Generator`) or `seed=` (an int) to a layer, or
-call `numpyforge.set_seed(seed)` before building a model. `Module.seed(seed)`
+call `neuralpy.set_seed(seed)` before building a model. `Module.seed(seed)`
 seeds a module and all its submodules deterministically. See
 [Neural Networks](NEURAL_NETWORKS.md).
 
@@ -134,5 +134,5 @@ seeds a module and all its submodules deterministically. See
   gradient descent alone).
 - `normal`/`uniform` use fixed default scales (`0.01`/`0.05`) that are not
   adapted to layer size; prefer `he`/`xavier`/`lecun` for hidden layers.
-- Initialization is a one-time operation at construction; NumPyForge does not
+- Initialization is a one-time operation at construction; NeuralPy does not
   re-initialize layers later.

@@ -1,6 +1,6 @@
 # Profiling and Benchmarking
 
-`numpyforge.profiling` provides wall-clock timing helpers, per-layer profiling,
+`neuralpy.profiling` provides wall-clock timing helpers, per-layer profiling,
 parameter/optimizer memory accounting and `tracemalloc`-based tracking.
 Repository benchmark scripts live in `benchmarks/` and write JSON reports under
 `benchmarks/results/`; they were run locally, and machine-specific numbers are
@@ -13,7 +13,7 @@ See also: [Training Guide](TRAINING_GUIDE.md), [Parallel Processing](PARALLEL_PR
 ## Low-level timing
 
 ```python
-from numpyforge.profiling import (
+from neuralpy.profiling import (
     TimingResult, time_function,
     benchmark_forward, benchmark_inference,
     benchmark_forward_backward, benchmark_training_step, benchmark_model,
@@ -77,7 +77,7 @@ mean milliseconds.
 ## Memory accounting
 
 ```python
-from numpyforge.profiling import (
+from neuralpy.profiling import (
     parameter_memory, buffer_memory, gradient_memory,
     optimizer_state_memory, estimate_training_memory, MemoryTracker,
 )
@@ -110,8 +110,8 @@ from numpyforge.profiling import (
 
 ```python
 import numpy as np
-import numpyforge as nf
-from numpyforge.profiling import (
+import neuralpy as nf
+from neuralpy.profiling import (
     Profiler, benchmark_model, parameter_memory,
     estimate_training_memory, MemoryTracker, format_layer_profiles,
 )

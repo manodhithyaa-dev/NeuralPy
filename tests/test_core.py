@@ -8,8 +8,8 @@ import os
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge import (
+import neuralpy as nf
+from neuralpy import (
     Adam,
     CrossEntropy,
     Dense,
@@ -24,13 +24,13 @@ from numpyforge import (
     ReLU,
     Sequential,
 )
-from numpyforge.core import (
+from neuralpy.core import (
     format_grad_check,
     grad_check_layer,
     grad_check_model,
     numerical_gradient,
 )
-from numpyforge.layers import LayerNorm
+from neuralpy.layers import LayerNorm
 
 from conftest import max_array_diff
 
@@ -521,7 +521,7 @@ class TestSerialization:
         assert np.array_equal(net.layers[1].running_var, var)
 
     def test_save_load_preserves_architecture_config(self, tmp_path):
-        from numpyforge.architectures import MLP
+        from neuralpy.architectures import MLP
 
         model = MLP(4, 3, hidden_dims=(8, 6), activation="tanh", dropout=0.1, norm="layernorm", seed=0)
         path = model.save(tmp_path / "arch.npz")
@@ -645,12 +645,12 @@ def test_unseeded_modules_use_global_rng_and_set_seed():
 
 def test_public_api_imports():
     # Imports required by the project brief.
-    from numpyforge import NeuralNetwork as NN, __version__
-    from numpyforge.layers import Dense as D, ReLU as R
-    from numpyforge.optimizers import Adam as A
-    from numpyforge.losses import CrossEntropy as CE
-    from numpyforge.architectures import MLP as M, SparseMoE as SM
+    from neuralpy import NeuralNetwork as NN, __version__
+    from neuralpy.layers import Dense as D, ReLU as R
+    from neuralpy.optimizers import Adam as A
+    from neuralpy.losses import CrossEntropy as CE
+    from neuralpy.architectures import MLP as M, SparseMoE as SM
 
     assert all(obj is not None for obj in (NN, D, R, A, CE, M, SM, __version__))
     for name in nf.__all__:
-        assert hasattr(nf, name), f"{name} missing from numpyforge"
+        assert hasattr(nf, name), f"{name} missing from neuralpy"

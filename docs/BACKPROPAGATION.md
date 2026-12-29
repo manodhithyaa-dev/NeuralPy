@@ -1,6 +1,6 @@
 # Backpropagation
 
-NumPyForge has **no automatic differentiation engine**. Every layer
+NeuralPy has **no automatic differentiation engine**. Every layer
 implements `backward(grad)` by hand, returning the gradient with respect to
 its input and accumulating gradients into its parameters. This page explains
 the mechanics and how to verify them.
@@ -80,7 +80,7 @@ deliberate: it enables gradient accumulation over micro-batches. You must
 zero gradients before a fresh backward pass.
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 layer = nf.Dense(3, 2)
 x = np.ones((1, 3))
 layer(x); layer.backward(np.ones((1, 2)))
@@ -111,11 +111,11 @@ while keeping peak memory at one micro-batch.
 
 ## Verifying gradients
 
-Because the derivatives are manual, NumPyForge ships finite-difference
-checkers (`numpyforge/core/gradients.py`):
+Because the derivatives are manual, NeuralPy ships finite-difference
+checkers (`neuralpy/core/gradients.py`):
 
 ```python
-import numpy as np, numpyforge as nf
+import numpy as np, neuralpy as nf
 layer = nf.Dense(4, 3)
 report = nf.grad_check_layer(layer, np.random.default_rng(0).standard_normal((5, 4)))
 print(report["passed"], report["max_rel_error"])

@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from numpyforge.data import (
+from neuralpy.data import (
     ArrayDataset,
     CSVDataset,
     DataLoader,

@@ -1,10 +1,10 @@
-# NumPyForge User Guides
+# NeuralPy User Guides
 
 Practical, runnable patterns for the main workflows. All snippets assume:
 
 ```python
 import numpy as np
-import numpyforge as nf
+import neuralpy as nf
 ```
 
 ## 1. Training a model
@@ -92,7 +92,7 @@ optimizer steps once.
 ## 2. Callbacks, schedules, early stopping, checkpoints
 
 ```python
-from numpyforge import (
+from neuralpy import (
     CSVLogger, EarlyStopping, ModelCheckpoint, StepLR,
 )
 
@@ -156,7 +156,7 @@ rebuilt.load("model_weights.npz", load_optimizer=False, strict=True)
 - Archives are `.npz` files containing JSON metadata and arrays; no pickle is
   used.
 - Pruning masks are saved (`mask/<name>`) and restored on load.
-- `load_model` requires the metadata written by NumPyForge. For legacy
+- `load_model` requires the metadata written by NeuralPy. For legacy
   checkpoint files such as `legacy/iris_model.npz`, construct the matching
   model and call `model.load(path)` (or `nf.load_model_weights(model, path)`).
 - `Architecture` subclasses round-trip through `get_config`/`from_config`; use
@@ -167,7 +167,7 @@ rebuilt.load("model_weights.npz", load_optimizer=False, strict=True)
 ### In-memory arrays
 
 ```python
-from numpyforge.data import ArrayDataset, DataLoader, StandardScaler, train_test_split
+from neuralpy.data import ArrayDataset, DataLoader, StandardScaler, train_test_split
 
 scaler = StandardScaler().fit(X_train)
 X_train_s = scaler.transform(X_train)
@@ -188,7 +188,7 @@ splits.
 ### CSV files
 
 ```python
-from numpyforge.data import load_csv, CSVDataset, DataLoader
+from neuralpy.data import load_csv, CSVDataset, DataLoader
 X, y, feature_names, target_classes = load_csv("data.csv", target_column=-1)
 dataset = CSVDataset("data.csv", target_column=-1, categorical_target=True)
 loader = DataLoader(dataset, batch_size=32, shuffle=True)
@@ -212,7 +212,7 @@ augmentation.
 ## 5. Mixture of Experts
 
 ```python
-from numpyforge import SparseMoE
+from neuralpy import SparseMoE
 
 model = SparseMoE(
     input_dim=8, output_dim=4, num_experts=4,
@@ -237,7 +237,7 @@ and `model.moe` (the underlying `MoELayer`) exposes `routing_stats()`,
 Using a standalone layer:
 
 ```python
-from numpyforge.moe import MoELayer
+from neuralpy.moe import MoELayer
 
 layer = MoELayer(input_dim=8, output_dim=8, num_experts=4, hidden_dims=(16,), top_k=2, seed=0)
 out = layer(x, training=False)
@@ -254,7 +254,7 @@ allocated.
 ## 6. Parallel training and inference
 
 ```python
-from numpyforge.parallel import DataParallelRunner, InferenceParallel, ExpertParallelExecutor
+from neuralpy.parallel import DataParallelRunner, InferenceParallel, ExpertParallelExecutor
 
 # Data-parallel training (batch is split across workers; gradients are accumulated)
 runner = DataParallelRunner(model, num_workers=2, backend="thread")
@@ -312,7 +312,7 @@ print(stats["mask_sparsity"], stats["pruned_parameters"])
 # Structured pruning: remove 25% of output units along last axis (dim=-1)
 model.prune(0.25, dim=-1)
 
-from numpyforge.utils import pruning_statistics, clear_parameter_mask
+from neuralpy.utils import pruning_statistics, clear_parameter_mask
 print(pruning_statistics(model))
 ```
 
@@ -320,7 +320,7 @@ Masks persist in saved models and after optimizer steps. Pruning zeros weights
 but does not make dense kernels sparse or smaller.
 
 ```python
-from numpyforge.utils import estimate_quantized_size, quantize_model, quantize_tensor, dequantize
+from neuralpy.utils import estimate_quantized_size, quantize_model, quantize_tensor, dequantize
 
 est = estimate_quantized_size(model, bits=8, per_channel=True, symmetric=False)
 report = quantize_model(model, bits=8, per_channel=True, symmetric=False)
@@ -337,7 +337,7 @@ integer weights, change inference kernels or speed up execution. The
 compression ratios and byte counts are estimates.
 
 ```python
-from numpyforge.profiling import (
+from neuralpy.profiling import (
     Profiler, benchmark_model, format_layer_profiles,
     parameter_memory, estimate_training_memory, MemoryTracker,
 )
@@ -380,7 +380,7 @@ Checks restore RNG/buffer state and clear gradients afterwards.
 ## 9. Reproducibility
 
 - Most constructors accept `seed=` or `rng=`; `Model.seed(seed)` reseeds all
-  module RNGs. `nf.set_seed(seed)` resets the global NumPyForge generator.
+  module RNGs. `nf.set_seed(seed)` resets the global NeuralPy generator.
 - `fit(..., seed=...)` controls batch shuffling. Data augmentation helpers
   accept an explicit RNG.
 - Parallel thread/process runs can introduce nondeterminism for operations
@@ -391,7 +391,7 @@ Checks restore RNG/buffer state and clear gradients afterwards.
 ## 10. Legacy checkpoint loading
 
 ```python
-from numpyforge import NeuralNetwork, Dense, ReLU, Dropout, CrossEntropy, Adam
+from neuralpy import NeuralNetwork, Dense, ReLU, Dropout, CrossEntropy, Adam
 
 model = NeuralNetwork(
     [

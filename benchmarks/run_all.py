@@ -1,4 +1,4 @@
-"""Run every NumPyForge benchmark and write JSON results."""
+"""Run every NeuralPy benchmark and write JSON results."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from common import environment_info, save_results
 
 
 def main() -> None:
-    print("NumPyForge benchmark suite")
+    print("NeuralPy benchmark suite")
     env = environment_info()
     print(
         f"Python {env['python']} | NumPy {env['numpy']} | {env['platform']} | CPUs: {env['cpu_count']}"

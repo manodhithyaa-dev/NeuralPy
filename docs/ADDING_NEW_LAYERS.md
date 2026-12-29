@@ -1,6 +1,6 @@
 # Adding New Layers
 
-NumPyForge has no autodiff. A layer is a `Module` (or `Layer`, its subclass with
+NeuralPy has no autodiff. A layer is a `Module` (or `Layer`, its subclass with
 legacy `params`/`grads` views) implementing explicit `forward`/`backward`, owning
 `Parameter`/buffers, and verified numerically like the README's `Scale` example.
 
@@ -27,7 +27,7 @@ legacy `params`/`grads` views) implementing explicit `forward`/`backward`, ownin
   before `forward`, and clear the cache after `backward` so stale state cannot
   be reused.
 - **Validation:** validate constructor arguments and input rank/shape eagerly
-  using `numpyforge.utils.validation` helpers (or explicit
+  using `neuralpy.utils.validation` helpers (or explicit
   `TypeError`/`ValueError`). For example `Dense` checks the last dimension
   against `n_in`; `BatchNorm` checks the trailing feature axis.
 - **RNG:** constructors needing randomness accept `rng=None, seed=None`, use
@@ -41,9 +41,9 @@ count and `get_config()` so it can be serialized if registered:
 
 ```python
 import numpy as np
-from numpyforge import Layer, Parameter
-from numpyforge.utils.random import get_rng
-from numpyforge.utils.validation import check_positive_int
+from neuralpy import Layer, Parameter
+from neuralpy.utils.random import get_rng
+from neuralpy.utils.validation import check_positive_int
 
 
 class Scale(Layer):
@@ -95,11 +95,11 @@ Notes:
 
 ## 3. Verify gradients before using the layer
 
-Use `grad_check_layer` from `numpyforge` (or `numpyforge.core`):
+Use `grad_check_layer` from `neuralpy` (or `neuralpy.core`):
 
 ```python
 import numpy as np
-from numpyforge import format_grad_check, grad_check_layer
+from neuralpy import format_grad_check, grad_check_layer
 
 x = np.random.default_rng(0).normal(size=(4, 3))
 report = grad_check_layer(Scale(3, seed=0), x)
@@ -118,7 +118,7 @@ failures—see [DEBUGGING_GUIDE.md](DEBUGGING_GUIDE.md).
 Also verify in a compiled model:
 
 ```python
-from numpyforge import Dense, ReLU, Sequential, grad_check_model
+from neuralpy import Dense, ReLU, Sequential, grad_check_model
 
 model = Sequential([
     Dense(3, 8, seed=0), ReLU(), Scale(8, seed=1), Dense(8, 1, seed=2),
@@ -133,18 +133,18 @@ assert report["passed"], format_grad_check(report)
 `save_model`/`load_model` and `Sequential.get_config()` rely on layer configs. To
 support a **built-in** layer:
 
-1. **Put the class in `numpyforge/layers/`** (e.g. `numpyforge/layers/scale.py`)
-   and import it in `numpyforge/layers/__init__.py`, adding it to `__all__`.
-2. **Register its class name in `numpyforge/core/serialization.py`** inside
+1. **Put the class in `neuralpy/layers/`** (e.g. `neuralpy/layers/scale.py`)
+   and import it in `neuralpy/layers/__init__.py`, adding it to `__all__`.
+2. **Register its class name in `neuralpy/core/serialization.py`** inside
    `_layer_class_map()` by adding `"Scale"` to `names`; it resolves each name
-   with `getattr(numpyforge.layers, name)`.
-3. **Re-export it from `numpyforge/__init__.py`** and add it to top-level
+   with `getattr(neuralpy.layers, name)`.
+3. **Re-export it from `neuralpy/__init__.py`** and add it to top-level
    `__all__`. `tests/test_packaging.py` requires every subpackage export to be
    available at top level.
 4. **Test the round-trip:**
 
 ```python
-from numpyforge.core.serialization import layer_from_config, layer_to_config
+from neuralpy.core.serialization import layer_from_config, layer_to_config
 
 layer = Scale(5, seed=1)
 cfg = layer_to_config(layer)
@@ -159,7 +159,7 @@ constructor parameter names must match `get_config()` keys. Handle composite
 layers explicitly like `Residual` or document that they are not
 config-reconstructible. **Limitation:** `layer_from_config` only knows names
 hard-coded in `_layer_class_map()` (plus `Residual`). A layer outside
-`numpyforge/layers/` works directly and in models, but `load_model` (which
+`neuralpy/layers/` works directly and in models, but `load_model` (which
 rebuilds via `get_config` → `from_config`) will not know it unless you add it to
 that map or rebuild the model and call `model.load(path)` /
 `load_model_weights(model, path)` to copy weights.

@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import (
+from neuralpy import (
     BatchNorm,
     CrossEntropy,
     Dense,
@@ -21,7 +21,7 @@ from numpyforge import (
     confusion_matrix,
     precision_recall_f1,
 )
-from numpyforge.layers import Softmax
+from neuralpy.layers import Softmax
 
 
 def make_clusters(n=750, features=8, classes=3, seed=0):
@@ -35,7 +35,7 @@ def make_clusters(n=750, features=8, classes=3, seed=0):
 def main() -> None:
     X, y = make_clusters()
     # Stratified split: 70% train / 15% validation / 15% test.
-    from numpyforge.data import train_test_split
+    from neuralpy.data import train_test_split
 
     X_train, X_tmp, y_train, y_tmp = train_test_split(X, y, test_size=0.3, stratify=y, seed=3)
     X_val, X_test, y_val, y_test = train_test_split(X_tmp, y_tmp, test_size=0.5, stratify=y_tmp, seed=3)
@@ -58,7 +58,7 @@ def main() -> None:
         l2=1e-4,
     )
     # Learning-rate schedule: step decay every 8 epochs.
-    from numpyforge.training import StepLR
+    from neuralpy.training import StepLR
 
     history = model.fit(
         X_train,

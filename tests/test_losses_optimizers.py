@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import numpyforge as nf
-from numpyforge import (
+import neuralpy as nf
+from neuralpy import (
     Adam,
     AdamW,
     BinaryCrossEntropy,
@@ -21,8 +21,8 @@ from numpyforge import (
     SGD,
     WeightDecay,
 )
-from numpyforge.core.gradients import numerical_gradient
-from numpyforge.losses import (
+from neuralpy.core.gradients import numerical_gradient
+from neuralpy.losses import (
     get_loss,
     l1_penalty,
     l2_penalty,
@@ -30,7 +30,7 @@ from numpyforge.losses import (
     register_loss,
     resolve_loss,
 )
-from numpyforge.optimizers import (
+from neuralpy.optimizers import (
     clip_grad_norm_,
     clip_grad_value_,
     compute_grad_norm,
@@ -440,7 +440,7 @@ class TestOptimizers:
             RMSProp(momentum=-0.1)
 
     def test_parameter_name_stability_within_module(self):
-        from numpyforge import Dense, Sequential
+        from neuralpy import Dense, Sequential
 
         model = Sequential([Dense(2, 2, seed=0), Dense(2, 1, seed=1)])
         opt = Adam(lr=0.01)
@@ -480,7 +480,7 @@ class TestOptimizers:
             opt.step(123)
 
     def test_zero_grad(self):
-        from numpyforge import Dense, Sequential
+        from neuralpy import Dense, Sequential
 
         model = Sequential([Dense(2, 2, seed=0)])
         for p in model.parameters():

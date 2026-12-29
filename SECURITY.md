@@ -1,6 +1,6 @@
 # Security Policy
 
-NumPyForge is a local, CPU-only, pure-NumPy library. This document describes
+NeuralPy is a local, CPU-only, pure-NumPy library. This document describes
 the supported versions, how to report a vulnerability, and the security
 properties and residual risks of the framework.
 
@@ -24,14 +24,14 @@ No security email address is published for this project — use the issue tracke
 
 ## Threat model
 
-NumPyForge is designed to run locally and to load model files that may come from
+NeuralPy is designed to run locally and to load model files that may come from
 untrusted sources. The relevant properties, grounded in the source:
 
 * **No network access.** The only runtime dependency is NumPy; the library makes
   no outbound connections.
 * **No code execution from model files.** The native format is a `.npz` archive
   loaded with `np.load(..., allow_pickle=False)`
-  (`numpyforge/core/serialization.py`). Object arrays and pickle payloads are
+  (`neuralpy/core/serialization.py`). Object arrays and pickle payloads are
   refused by NumPy.
 * **No pickle in model archives.** `save_model` writes arrays plus a JSON
   `__meta__` document; it rejects any extension other than `.npz`.

@@ -12,9 +12,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from numpyforge import MLP, Sequential, Dense, ReLU, load_model, save_model
-from numpyforge.profiling import Profiler, benchmark_model, format_layer_profiles
-from numpyforge.utils import estimate_quantized_size, quantize_model
+from neuralpy import MLP, Sequential, Dense, ReLU, load_model, save_model
+from neuralpy.profiling import Profiler, benchmark_model, format_layer_profiles
+from neuralpy.utils import estimate_quantized_size, quantize_model
 
 
 def make_data(n=500, seed=0):
