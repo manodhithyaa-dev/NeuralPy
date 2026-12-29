@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_nonnegative_finite, check_positive_int
 from .layer import Module, ModuleList
 
 
@@ -59,10 +59,8 @@ class Model(Module):
             raise ValueError("compile() requires a loss function")
         if new_optimizer is None:
             raise ValueError("compile() requires an optimizer")
-        l1 = float(l1)
-        l2 = float(l2)
-        if l1 < 0 or l2 < 0:
-            raise ValueError(f"l1 and l2 strengths must be non-negative, got l1={l1}, l2={l2}")
+        l1 = check_nonnegative_finite(l1, "l1")
+        l2 = check_nonnegative_finite(l2, "l2")
         self.loss_fn = new_loss
         self.optimizer = new_optimizer
         self.l1 = l1
@@ -301,8 +299,17 @@ class Model(Module):
                 if shapes is not None:
                     self._restore_modes(modes)
         total = 0
+        counted = set()
         for i, (name, module) in enumerate(zip(self._module_summary_names(), self._summary_modules())):
-            direct = sum(p.size for p in module._parameters.values())
+            # Count every parameter reachable from this row, but only once
+            # across all rows, so a module/parameter shared between rows is not
+            # double-counted (matching the footer's count_params()).
+            direct = 0
+            for _, p in module.named_parameters():
+                if id(p) in counted:
+                    continue
+                counted.add(id(p))
+                direct += p.size
             total += direct
             shape_str = str(shapes[i]) if shapes is not None and i < len(shapes) else ""
             lines.append(f"{name + ' (' + type(module).__name__ + ')':<34}{shape_str:<18}{direct:>12,}")

@@ -7,6 +7,42 @@ import copy
 import numpy as np
 
 
+def _central_difference(func, x, eps: float):
+    """Central-difference gradient plus a non-smoothness indicator.
+
+    Returns ``(grad, jump, scale)``.  For each element the forward and backward
+    finite differences are computed: ``jump`` is their absolute difference and
+    ``scale`` the larger of the two magnitudes.  At a smooth point ``jump`` is
+    ``O(eps)`` while ``scale`` is ``O(1)``; at a kink (for example a ``ReLU``
+    whose pre-activation crosses zero) ``jump`` is ``O(scale)``.  The gradient
+    checkers use this to exclude non-differentiable points instead of reporting
+    false failures.
+    """
+    x = np.asarray(x)
+    grad = np.zeros_like(x)
+    jump = np.zeros(x.shape, dtype=np.float64)
+    scale = np.zeros(x.shape, dtype=np.float64)
+    flat_x = x.reshape(-1)
+    flat_g = grad.reshape(-1)
+    flat_j = jump.reshape(-1)
+    flat_s = scale.reshape(-1)
+    for i in range(flat_x.size):
+        original = flat_x[i]
+        flat_x[i] = original
+        f_center = float(func(x))
+        flat_x[i] = original + eps
+        f_plus = float(func(x))
+        flat_x[i] = original - eps
+        f_minus = float(func(x))
+        flat_x[i] = original
+        flat_g[i] = (f_plus - f_minus) / (2.0 * eps)
+        right = (f_plus - f_center) / eps
+        left = (f_center - f_minus) / eps
+        flat_j[i] = abs(right - left)
+        flat_s[i] = max(abs(right), abs(left))
+    return grad, jump, scale
+
+
 def numerical_gradient(func, x, eps: float = 1e-6) -> np.ndarray:
     """Central-difference gradient of scalar ``func`` with respect to array ``x``.
 
@@ -20,17 +56,7 @@ def numerical_gradient(func, x, eps: float = 1e-6) -> np.ndarray:
     eps = float(eps)
     if eps <= 0:
         raise ValueError(f"eps must be positive, got {eps}")
-    grad = np.zeros_like(x)
-    flat_x = x.reshape(-1)
-    flat_g = grad.reshape(-1)
-    for i in range(flat_x.size):
-        original = flat_x[i]
-        flat_x[i] = original + eps
-        f_plus = float(func(x))
-        flat_x[i] = original - eps
-        f_minus = float(func(x))
-        flat_x[i] = original
-        flat_g[i] = (f_plus - f_minus) / (2.0 * eps)
+    grad, _, _ = _central_difference(func, x, eps)
     return grad
 
 
@@ -57,20 +83,29 @@ def _restore_state(state):
         buf[...] = value
 
 
-def _compare(name, analytic, numeric, rtol, atol, failures):
+def _compare(name, analytic, numeric, rtol, atol, failures, jump=None, scale=None):
     analytic = np.asarray(analytic, dtype=np.float64)
     numeric = np.asarray(numeric, dtype=np.float64)
     if analytic.shape != numeric.shape:
         failures.append(
             {"name": name, "index": None, "analytic": None, "numeric": None, "abs_error": float("inf"), "rel_error": float("inf"), "reason": "shape mismatch"}
         )
-        return float("inf"), float("inf")
+        return float("inf"), float("inf"), 0
     abs_err = np.abs(analytic - numeric)
     denom = np.maximum(np.maximum(np.abs(analytic), np.abs(numeric)), 1e-12)
     rel_err = abs_err / denom
     bad = abs_err > atol + rtol * np.abs(numeric)
+    non_smooth = 0
     for idx in np.argwhere(bad):
         idx = tuple(int(i) for i in idx)
+        # A perturbation that crosses a non-differentiable point (e.g. a ReLU
+        # kink) cannot be verified by finite differences: the forward and
+        # backward differences disagree by O(scale) instead of the O(eps)
+        # disagreement of a smooth point.  Exclude it rather than reporting a
+        # false failure.
+        if jump is not None and scale is not None and jump[idx] > 1e-3 * scale[idx] + 1e-12:
+            non_smooth += 1
+            continue
         failures.append(
             {
                 "name": name,
@@ -81,7 +116,11 @@ def _compare(name, analytic, numeric, rtol, atol, failures):
                 "rel_error": float(rel_err[idx]),
             }
         )
-    return float(np.max(abs_err)) if abs_err.size else 0.0, float(np.max(rel_err)) if rel_err.size else 0.0
+    return (
+        float(np.max(abs_err)) if abs_err.size else 0.0,
+        float(np.max(rel_err)) if rel_err.size else 0.0,
+        non_smooth,
+    )
 
 
 def _max_or_zero(values):
@@ -131,6 +170,7 @@ def grad_check_layer(layer, x, grad_output=None, eps: float = 1e-6, rtol: float 
     failures = []
     max_abs = []
     max_rel = []
+    non_smooth = 0
 
     def scalar_loss(inp):
         # Restore RNG/buffer state so stochastic layers (Dropout, attention
@@ -141,36 +181,26 @@ def grad_check_layer(layer, x, grad_output=None, eps: float = 1e-6, rtol: float 
         return float(np.sum(np.asarray(out2) * g)) + float(layer.auxiliary_loss())
 
     if check_input:
-        num_dx = numerical_gradient(scalar_loss, x, eps)
-        a, r = _compare("input", analytic_dx, num_dx, rtol, atol, failures)
+        num_dx, jump_dx, scale_dx = _central_difference(scalar_loss, x, eps)
+        a, r, ns = _compare("input", analytic_dx, num_dx, rtol, atol, failures, jump_dx, scale_dx)
         max_abs.append(a)
         max_rel.append(r)
+        non_smooth += ns
 
     for name, p in layer.named_parameters():
         if not p.requires_grad:
             continue
-        num_grad = np.zeros_like(p.data)
 
         def scalar_loss_param(_=None):
             _restore_state(state)
             out2 = forward_only(x)
             return float(np.sum(np.asarray(out2) * g)) + float(layer.auxiliary_loss())
 
-        flat = p.data.reshape(-1)
-        flat_num = num_grad.reshape(-1)
-        for i in range(flat.size):
-            original = flat[i]
-            flat[i] = original + eps
-            _restore_state(state)
-            f_plus = scalar_loss_param()
-            flat[i] = original - eps
-            _restore_state(state)
-            f_minus = scalar_loss_param()
-            flat[i] = original
-            flat_num[i] = (f_plus - f_minus) / (2.0 * eps)
-        a, r = _compare(name, grads[name], num_grad, rtol, atol, failures)
+        num_grad, jump_p, scale_p = _central_difference(scalar_loss_param, p.data, eps)
+        a, r, ns = _compare(name, grads[name], num_grad, rtol, atol, failures, jump_p, scale_p)
         max_abs.append(a)
         max_rel.append(r)
+        non_smooth += ns
 
     _restore_state(state)
     layer.zero_grad()
@@ -182,6 +212,7 @@ def grad_check_layer(layer, x, grad_output=None, eps: float = 1e-6, rtol: float 
             (x.size if check_input else 0)
             + sum(p.size for p in layer.parameters() if p.requires_grad)
         ),
+        "non_smooth": int(non_smooth),
         "failures": failures,
     }
 
@@ -203,7 +234,7 @@ def grad_check_model(model, x, y, eps: float = 1e-6, rtol: float = 1e-5, atol: f
         raise ValueError(f"model has {total} trainable parameters, exceeding max_params={max_params}")
     state = _capture_state(model)
 
-    def forward_loss():
+    def forward_loss(_=None):
         _restore_state(state)
         out = model.forward(x, training=training)
         data_loss, _ = model.compute_loss(out, y)
@@ -220,23 +251,15 @@ def grad_check_model(model, x, y, eps: float = 1e-6, rtol: float = 1e-5, atol: f
     failures = []
     max_abs = []
     max_rel = []
+    non_smooth = 0
     for name, p in model.named_parameters():
         if not p.requires_grad:
             continue
-        num = np.zeros_like(p.data)
-        flat = p.data.reshape(-1)
-        flat_num = num.reshape(-1)
-        for i in range(flat.size):
-            original = flat[i]
-            flat[i] = original + eps
-            f_plus = forward_loss()
-            flat[i] = original - eps
-            f_minus = forward_loss()
-            flat[i] = original
-            flat_num[i] = (f_plus - f_minus) / (2.0 * eps)
-        a, r = _compare(name, analytic[name], num, rtol, atol, failures)
+        num, jump_p, scale_p = _central_difference(forward_loss, p.data, eps)
+        a, r, ns = _compare(name, analytic[name], num, rtol, atol, failures, jump_p, scale_p)
         max_abs.append(a)
         max_rel.append(r)
+        non_smooth += ns
 
     _restore_state(state)
     model.zero_grad()
@@ -245,6 +268,7 @@ def grad_check_model(model, x, y, eps: float = 1e-6, rtol: float = 1e-5, atol: f
         "max_abs_error": _max_or_zero(max_abs),
         "max_rel_error": _max_or_zero(max_rel),
         "num_checked": int(total),
+        "non_smooth": int(non_smooth),
         "failures": failures,
     }
 
@@ -255,6 +279,8 @@ def format_grad_check(report: dict) -> str:
         f"gradient check {status}: checked {report['num_checked']} values, "
         f"max abs error {report['max_abs_error']:.3e}, max rel error {report['max_rel_error']:.3e}"
     )
+    if report.get("non_smooth"):
+        text += f" ({report['non_smooth']} non-smooth point(s) skipped)"
     for f in report["failures"][:5]:
         text += (
             f"\n  {f['name']}{f.get('index')}: analytic={f['analytic']} numeric={f['numeric']} "

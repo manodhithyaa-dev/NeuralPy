@@ -18,22 +18,39 @@ def sigmoid(x):
 
 
 def softmax(x, axis: int = -1):
-    """Numerically stable softmax along ``axis``."""
+    """Numerically stable softmax along ``axis``.
+
+    Rows whose maximum is ``-inf`` (i.e. every entry is ``-inf``) are defined
+    as all zeros rather than ``NaN``.  This lets fully-masked score rows be
+    handled without special-casing at the call site.
+    """
     x = np.asarray(x)
     if not np.issubdtype(x.dtype, np.floating):
         x = x.astype(np.float64)
-    shifted = x - np.max(x, axis=axis, keepdims=True)
-    e = np.exp(shifted)
-    return e / np.sum(e, axis=axis, keepdims=True)
+    row_max = np.max(x, axis=axis, keepdims=True)
+    # A non-finite maximum means the whole row is -inf: shift by 0 so that
+    # exp(-inf) == 0 and the row normalises to all zeros (denominator 0).
+    safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
+    e = np.exp(x - safe_max)
+    denom = np.sum(e, axis=axis, keepdims=True)
+    return np.divide(e, denom, out=np.zeros_like(e), where=denom > 0)
 
 
 def log_softmax(x, axis: int = -1):
-    """Numerically stable log-softmax along ``axis``."""
+    """Numerically stable log-softmax along ``axis``.
+
+    All-``-inf`` rows return ``-inf`` (not ``NaN``).
+    """
     x = np.asarray(x)
     if not np.issubdtype(x.dtype, np.floating):
         x = x.astype(np.float64)
-    shifted = x - np.max(x, axis=axis, keepdims=True)
-    return shifted - np.log(np.sum(np.exp(shifted), axis=axis, keepdims=True))
+    row_max = np.max(x, axis=axis, keepdims=True)
+    safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
+    shifted = x - safe_max
+    denom = np.sum(np.exp(shifted), axis=axis, keepdims=True)
+    log_denom = np.log(np.where(denom > 0, denom, 1.0))
+    out = shifted - log_denom
+    return np.where(denom > 0, out, -np.inf)
 
 
 def one_hot(labels, num_classes: int):

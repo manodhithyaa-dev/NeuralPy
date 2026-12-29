@@ -114,13 +114,23 @@ def _loss_to_meta(loss) -> dict | None:
 def _loss_from_meta(meta: dict | None):
     if meta is None:
         return None
+    if not isinstance(meta, dict):
+        raise ValueError(f"Corrupted loss metadata: expected a dict, got {type(meta).__name__}")
     from ..losses import BinaryCrossEntropy, CrossEntropy, Huber, MAE, MSE
 
     known = {c.__name__: c for c in (MSE, MAE, Huber, CrossEntropy, BinaryCrossEntropy)}
     name = meta.get("type")
     if name not in known:
         raise ValueError(f"Cannot reconstruct loss of type '{name}'")
-    return known[name](**meta.get("config", {}))
+    config = meta.get("config", {})
+    if config is None:
+        config = {}
+    if not isinstance(config, dict):
+        raise ValueError(f"Corrupted loss config: expected a dict, got {type(config).__name__}")
+    try:
+        return known[name](**config)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid configuration for loss '{name}': {exc}") from exc
 
 
 def _optimizer_to_meta(opt) -> dict | None:
@@ -136,13 +146,51 @@ def _optimizer_to_meta(opt) -> dict | None:
 def _optimizer_from_meta(meta: dict | None):
     if meta is None:
         return None
+    if not isinstance(meta, dict):
+        raise ValueError(f"Corrupted optimizer metadata: expected a dict, got {type(meta).__name__}")
     from ..optimizers import SGD, Adam, AdamW, RMSProp
 
     known = {c.__name__: c for c in (SGD, RMSProp, Adam, AdamW)}
     name = meta.get("type")
     if name not in known:
         raise ValueError(f"Cannot reconstruct optimizer of type '{name}'")
-    return known[name](**meta.get("config", {}))
+    config = meta.get("config", {})
+    if config is None:
+        config = {}
+    if not isinstance(config, dict):
+        raise ValueError(f"Corrupted optimizer config: expected a dict, got {type(config).__name__}")
+    try:
+        return known[name](**config)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid configuration for optimizer '{name}': {exc}") from exc
+
+
+def _optimizer_config_updates(meta: dict | None) -> dict:
+    """Validate an optimizer metadata config and return attribute updates.
+
+    Only options present in the stored config are returned, so partial or
+    legacy metadata does not reset unspecified optimizer options.  The full
+    config is validated by constructing a temporary built-in optimizer.
+    """
+    if meta is None:
+        return {}
+    if not isinstance(meta, dict):
+        raise ValueError(f"Corrupted optimizer metadata: expected a dict, got {type(meta).__name__}")
+    cfg = meta.get("config", {})
+    if cfg is None:
+        cfg = {}
+    if not isinstance(cfg, dict):
+        raise ValueError(f"Corrupted optimizer config: expected a dict, got {type(cfg).__name__}")
+    saved = _optimizer_from_meta(meta)
+    if saved is None:
+        return {}
+    allowed = saved.get_config()
+    updates = {}
+    for key in cfg:
+        if not isinstance(key, str) or key not in allowed:
+            raise ValueError(f"Corrupted optimizer config: unknown option {key!r}")
+        updates[key] = getattr(saved, key)
+    return updates
 
 
 # -------------------------------------------------------------- archive paths
@@ -179,6 +227,10 @@ def _read_archive(path):
             meta = json.loads(str(arrays.pop(_META_KEY)[()]))
         except (ValueError, TypeError) as exc:
             raise ValueError(f"Corrupted metadata in '{p}': {exc}") from exc
+        if not isinstance(meta, dict):
+            raise ValueError(
+                f"Corrupted metadata in '{p}': expected a JSON object, got {type(meta).__name__}"
+            )
     return arrays, meta, p
 
 
@@ -201,11 +253,32 @@ def _unflatten_optimizer_state(arrays: dict) -> dict:
         if "/" not in rest:
             raise ValueError(f"Malformed optimizer state key: {key}")
         name, field = rest.rsplit("/", 1)
+        if not name or not field:
+            raise ValueError(f"Malformed optimizer state key: {key}")
         value = arr
         if arr.ndim == 0 and np.issubdtype(arr.dtype, np.integer):
             value = int(arr)
         state.setdefault(name, {})[field] = value
     return state
+
+
+def _prepare_optimizer_payload(model, payload: dict) -> dict:
+    """Validate an optimizer payload (config + state) against ``model``.
+
+    Raises without touching the model or optimizer, and returns a normalized
+    payload that can be applied safely.
+    """
+    from ..optimizers.base import _validate_optimizer_state_dict, validate_optimizer_state_shapes
+
+    lr, weight_decay, state = _validate_optimizer_state_dict(payload)
+    param_shapes = {name: tuple(p.shape) for name, p in model.named_parameters()}
+    validate_optimizer_state_shapes(state, param_shapes)
+    normalized = {"state": state}
+    if lr is not None:
+        normalized["lr"] = lr
+    if weight_decay is not None:
+        normalized["weight_decay"] = weight_decay
+    return normalized
 
 
 # ------------------------------------------------------------------ save model
@@ -281,13 +354,12 @@ def _extract_state(arrays: dict, path) -> dict:
     return legacy
 
 
-def _apply_archive_masks(model, arrays: dict) -> None:
-    """Restore pruning masks stored as ``mask/<param name>`` arrays.
+def _prepare_archive_masks(model, arrays: dict):
+    """Validate stored ``mask/<param name>`` arrays before mutating the model.
 
-    When the archive contains masks they are authoritative: parameters with a
-    stored mask receive it (and are re-zeroed at masked entries), and masks on
-    parameters absent from the archive are cleared.  Archives without mask
-    entries (e.g. legacy checkpoints) leave any existing masks untouched.
+    Returns ``None`` when the archive has no mask entries (legacy behaviour:
+    existing masks are left untouched), otherwise a validated name -> bool
+    array mapping.
     """
     masks = {
         k[len(_MASK_PREFIX) :]: np.asarray(v, dtype=bool)
@@ -295,7 +367,7 @@ def _apply_archive_masks(model, arrays: dict) -> None:
         if k.startswith(_MASK_PREFIX)
     }
     if not masks:
-        return
+        return None
     params = dict(model.named_parameters())
     for name, mask in masks.items():
         if name not in params:
@@ -305,7 +377,19 @@ def _apply_archive_masks(model, arrays: dict) -> None:
             raise ValueError(
                 f"pruning mask shape {mask.shape} does not match parameter '{name}' shape {p.shape}"
             )
-    for name, p in params.items():
+    return masks
+
+
+def _apply_archive_masks(model, masks) -> None:
+    """Apply validated pruning masks from :func:`_prepare_archive_masks`.
+
+    When the archive contains masks they are authoritative: parameters with a
+    stored mask receive it (and are re-zeroed at masked entries), and masks on
+    parameters absent from the archive are cleared.
+    """
+    if masks is None:
+        return
+    for name, p in model.named_parameters():
         if name in masks:
             p.mask = masks[name].copy()
             p.apply_mask()
@@ -314,27 +398,50 @@ def _apply_archive_masks(model, arrays: dict) -> None:
 
 
 def load_model_weights(model, path, strict: bool = True, load_optimizer: bool = True):
-    """Load weights (and optimizer state) from an archive into an existing model."""
+    """Load weights (and optimizer state) from an archive into an existing model.
+
+    All compatibility checks (state keys/shapes, pruning masks and optimizer
+    class/state) are performed before any model or optimizer state is mutated,
+    so a failed load leaves the model unchanged.
+    """
     arrays, meta, resolved = _read_archive(path)
     state = _extract_state(arrays, resolved)
-    model.load_state_dict(state, strict=strict)
-    _apply_archive_masks(model, arrays)
+    masks = _prepare_archive_masks(model, arrays)
     opt_arrays = {k: v for k, v in arrays.items() if k.startswith(_OPT_PREFIX)}
-    if load_optimizer and opt_arrays and model.optimizer is not None:
-        opt_meta = (meta or {}).get("optimizer")
+    opt_meta = (meta or {}).get("optimizer")
+    opt_payload = None
+    opt_config_updates = None
+    if load_optimizer and model.optimizer is not None and (opt_arrays or opt_meta is not None):
         current_name = type(model.optimizer).__name__
-        if opt_meta is not None and opt_meta.get("type") != current_name:
-            raise ValueError(
-                f"Checkpoint optimizer is '{opt_meta.get('type')}' but the model uses '{current_name}'. "
-                "Recompile with the matching optimizer or pass load_optimizer=False."
-            )
-        payload = {"state": _unflatten_optimizer_state(opt_arrays)}
+        if opt_meta is not None:
+            if not isinstance(opt_meta, dict):
+                raise ValueError(
+                    f"Corrupted optimizer metadata: expected a dict, got {type(opt_meta).__name__}"
+                )
+            if opt_meta.get("type") != current_name:
+                raise ValueError(
+                    f"Checkpoint optimizer is '{opt_meta.get('type')}' but the model uses '{current_name}'. "
+                    "Recompile with the matching optimizer or pass load_optimizer=False."
+                )
+            opt_config_updates = _optimizer_config_updates(opt_meta)
+        opt_payload = {"state": _unflatten_optimizer_state(opt_arrays)}
         if opt_meta is not None:
             cfg = opt_meta.get("config", {})
+            if cfg is None:
+                cfg = {}
             for key in ("lr", "weight_decay"):
                 if key in cfg:
-                    payload[key] = cfg[key]
-        model.optimizer.load_state_dict(payload)
+                    opt_payload[key] = cfg[key]
+        opt_payload = _prepare_optimizer_payload(model, opt_payload)
+    # All validation is complete; load_state_dict itself validates shapes
+    # before writing, so these mutations cannot fail halfway.
+    model.load_state_dict(state, strict=strict)
+    _apply_archive_masks(model, masks)
+    if opt_payload is not None:
+        model.optimizer.load_state_dict(opt_payload)
+        if opt_config_updates:
+            for key, value in opt_config_updates.items():
+                setattr(model.optimizer, key, value)
     return model
 
 
@@ -354,6 +461,10 @@ def load_model(path, strict: bool = True):
         raise ValueError(
             f"'{resolved}' does not contain a reconstruction config; "
             "construct the model manually and call model.load(path)"
+        )
+    if not isinstance(config, dict):
+        raise ValueError(
+            f"Corrupted model config in '{resolved}': expected a dict, got {type(config).__name__}"
         )
     from ..architectures.registry import get_architecture
     from .model import NeuralNetwork, Sequential
@@ -375,16 +486,24 @@ def load_model(path, strict: bool = True):
             l2=meta.get("l2", 0.0),
         )
     state = _extract_state(arrays, resolved)
-    model.load_state_dict(state, strict=strict)
-    _apply_archive_masks(model, arrays)
+    masks = _prepare_archive_masks(model, arrays)
     opt_arrays = {k: v for k, v in arrays.items() if k.startswith(_OPT_PREFIX)}
+    opt_payload = None
     if optimizer is not None and opt_arrays:
         payload = {"state": _unflatten_optimizer_state(opt_arrays)}
         cfg = (meta.get("optimizer") or {}).get("config", {})
+        if cfg is None:
+            cfg = {}
+        if not isinstance(cfg, dict):
+            raise ValueError(f"Corrupted optimizer config: expected a dict, got {type(cfg).__name__}")
         for key in ("lr", "weight_decay"):
             if key in cfg:
                 payload[key] = cfg[key]
-        optimizer.load_state_dict(payload)
+        opt_payload = _prepare_optimizer_payload(model, payload)
+    model.load_state_dict(state, strict=strict)
+    _apply_archive_masks(model, masks)
+    if opt_payload is not None:
+        optimizer.load_state_dict(opt_payload)
     return model
 
 

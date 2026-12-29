@@ -85,11 +85,25 @@ class Module:
 
     # ------------------------------------------------------- parameter access
     def named_parameters(self, prefix: str = ""):
-        """Yield ``(qualified_name, Parameter)`` depth-first."""
+        """Yield ``(qualified_name, Parameter)`` depth-first, without duplicates.
+
+        Parameters shared between multiple attributes/submodules (or a module
+        referenced under several names) are yielded once under the first path
+        encountered, matching PyTorch's deduplication behaviour.  This keeps
+        optimizer updates, state dicts, memory accounting and gradient
+        snapshots from processing a shared parameter multiple times.
+        """
+        seen = set()
+        yield from self._named_parameters_dedup(prefix, seen)
+
+    def _named_parameters_dedup(self, prefix: str, seen: set):
         for name, param in self._parameters.items():
+            if id(param) in seen:
+                continue
+            seen.add(id(param))
             yield f"{prefix}{name}", param
         for child_name, child in self._modules.items():
-            yield from child.named_parameters(f"{prefix}{child_name}.")
+            yield from child._named_parameters_dedup(f"{prefix}{child_name}.", seen)
 
     def parameters(self):
         """Return a list of unique :class:`Parameter` objects."""
@@ -102,10 +116,18 @@ class Module:
         return result
 
     def named_buffers(self, prefix: str = ""):
+        """Yield ``(qualified_name, buffer)`` depth-first, without duplicates."""
+        seen = set()
+        yield from self._named_buffers_dedup(prefix, seen)
+
+    def _named_buffers_dedup(self, prefix: str, seen: set):
         for name, buf in self._buffers.items():
+            if id(buf) in seen:
+                continue
+            seen.add(id(buf))
             yield f"{prefix}{name}", buf
         for child_name, child in self._modules.items():
-            yield from child.named_buffers(f"{prefix}{child_name}.")
+            yield from child._named_buffers_dedup(f"{prefix}{child_name}.", seen)
 
     def buffers(self):
         seen = set()
@@ -181,6 +203,9 @@ class Module:
             if unexpected:
                 parts.append(f"unexpected keys: {unexpected}")
             raise ValueError("state_dict mismatch (" + "; ".join(parts) + ")")
+        # Validate and convert every matching entry before writing anything so
+        # a shape mismatch or cast error leaves the module untouched.
+        updates = {}
         for name in local:
             if name not in state:
                 continue
@@ -190,7 +215,9 @@ class Module:
                 raise ValueError(
                     f"shape mismatch for '{name}': expected {target.shape}, got {value.shape}"
                 )
-            target[...] = value.astype(target.dtype, copy=False)
+            updates[name] = value.astype(target.dtype, copy=False)
+        for name, value in updates.items():
+            local[name][...] = value
         # Pruning masks belong to the Parameter and must remain in force after
         # loading weights (e.g. from a checkpoint or another model copy).
         for p in params.values():
