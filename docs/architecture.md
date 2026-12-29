@@ -45,7 +45,7 @@ local to avoid circular imports.
 
 ### `Parameter`
 
-`Parameter(data, name=None, requires_grad=True, decay=True)` wraps a float
+`Parameter(data, name='', requires_grad=True, decay=True)` wraps a float
 NumPy array and owns:
 
 | Attribute | Meaning |

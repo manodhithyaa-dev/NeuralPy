@@ -13,15 +13,16 @@ verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 * NeuralPy does not use NumPy's legacy global random state; it uses
   `numpy.random.Generator` and `numpy.random.SeedSequence`.
 
-### Prepared 1.0.1 local verification matrix
+### 1.0.1 verification matrix
 
-The final-review matrix ran locally in Docker containers (`python:3.9-slim`
-through `python:3.14-slim`, Linux x86_64) with the same steps as the CI test
-job: compileall, the full pytest suite, all 8 examples, and the compatibility
-smoke (import/version, Dense forward/train/predict, serialization/checkpoint
-round-trips, MoE, numerical edge cases and public API exports). It installed
-the checkout with `pip install -e ".[dev,build]"` after pinning NumPy as
-listed. Remote GitHub Actions has not executed this workflow yet.
+The 1.0.1 matrix ran locally in Docker containers (`python:3.9-slim` through
+`python:3.14-slim`, Linux x86_64) and in remote GitHub Actions CI with the
+same steps: compileall, the full pytest suite, all 8 examples, and the
+compatibility smoke (import/version, Dense forward/train/predict,
+serialization/checkpoint round-trips, MoE, numerical edge cases and public API
+exports). It installed the checkout with `pip install -e ".[dev,build]"` after
+pinning NumPy as listed. The remote CI workflow passed all 9 matrix jobs and
+the package job.
 
 | Python | NumPy constraint | Resolved NumPy | Result |
 | --- | --- | --- | --- |
@@ -81,11 +82,12 @@ CI (`.github/workflows/ci.yml`) keeps Python 3.9 pinned to `ubuntu-22.04`
 * Project URLs: <https://github.com/manodhithyaa-dev/NeuralPy>.
 * **PyPI availability (checked 2026-12-29 via the official JSON API):**
   `neuralpy` is occupied by an unrelated package (`neuralpy` 1.3.0, author
-  Jonathan N. Lee). The available names `neuralpy-framework`, `neuralpy-ml` and
-  `neuralpy-engine` all returned HTTP 404 on PyPI and TestPyPI. The approved
-  release distribution name is **`neuralpy-framework`**; at name-selection time
-  nothing had been uploaded yet (the historical `1.0.0` release was later
-  published to TestPyPI; production PyPI remains untouched).
+  Jonathan N. Lee). At name-selection time the available names
+  `neuralpy-framework`, `neuralpy-ml` and `neuralpy-engine` returned HTTP 404
+  on PyPI and TestPyPI. The approved release distribution name is
+  **`neuralpy-framework`**. Versions 1.0.0 and 1.0.1 were subsequently
+  published and verified on TestPyPI; production PyPI remains untouched and
+  publication has not been approved.
 * Optional extras: `dev` (`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11)
   and `build` (`build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0`).
 * **Import name:** `neuralpy` (renamed from the pre-release `numpyforge`
@@ -135,17 +137,17 @@ CI (`.github/workflows/ci.yml`) keeps Python 3.9 pinned to `ubuntu-22.04`
 
 | Item | Status |
 | --- | --- |
-| Python 3.9–3.14 runtime (1.0.1 local matrix) | Verified locally; remote GitHub Actions pending |
-| NumPy 1.24.0–2.6.0 (1.0.1 matrix above) | Verified locally; intermediate releases not individually pinned |
+| Python 3.9–3.14 runtime (1.0.1 matrix) | Verified locally and in remote GitHub Actions CI |
+| NumPy 1.24.0–2.6.0 (1.0.1 matrix above) | Verified locally and in CI; intermediate releases not individually pinned |
 | `.npz` save/load and legacy NumPyForge metadata | Verified |
 | Legacy Iris fixture load (`load_model_weights`) | Verified |
-| Wheel build (`neuralpy_framework-1.0.1-py3-none-any.whl`) | Verified locally; not published |
-| Sdist build (`neuralpy_framework-1.0.1.tar.gz`) | Verified locally; not published |
+| Wheel build (`neuralpy_framework-1.0.1-py3-none-any.whl`) | Verified locally and in CI |
+| Sdist build (`neuralpy_framework-1.0.1.tar.gz`) | Verified locally and in CI |
 | `twine check` on wheel and sdist | Passed |
-| Clean-venv wheel install and functional smoke test | Passed locally (1.0.1); not published |
-| Clean-venv sdist install and functional smoke test | Passed locally (1.0.1); not published |
-| TestPyPI publication (`neuralpy-framework` 1.0.0) | Verified on 2026-12-29; clean pip install and functional checks passed |
-| Production PyPI publication | Not performed; waiting at the protected `pypi` approval gate |
+| Clean-venv wheel install and functional smoke test | Passed locally (1.0.1) and from TestPyPI |
+| Clean-venv sdist install and functional smoke test | Passed locally (1.0.1) and from TestPyPI |
+| TestPyPI publication (`neuralpy-framework` 1.0.0 and 1.0.1) | Verified on 2026-12-29; clean pip installs (`pip check` clean) and functional checks passed |
+| Production PyPI publication | Not performed; the `pypi` approval job remains waiting at the protected environment gate |
 
 ## See also
 

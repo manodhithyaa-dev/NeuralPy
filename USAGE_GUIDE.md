@@ -84,7 +84,20 @@ pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 | `dev` | `pytest>=7.0` (`tomli>=2.0` on Python < 3.11) | Run the test-suite. |
 | `build` | `build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0` | Build and check wheels and source distributions. |
 
-The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel or the minimal source distribution; use a repository checkout to run the legacy scripts and fixtures. The distribution name is `neuralpy-framework`; the import name remains `neuralpy` (`pip install neuralpy-framework` after release).
+The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel or the minimal source distribution; use a repository checkout to run the legacy scripts and fixtures. The distribution name is `neuralpy-framework`; the import name remains `neuralpy`.
+
+### From TestPyPI (current 1.0.1 release)
+
+Version `1.0.1` is published and verified on TestPyPI; production PyPI publication has not been completed. Install the pinned release while resolving NumPy from production PyPI:
+
+```bash
+python -m pip install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  neuralpy-framework==1.0.1
+```
+
+See [docs/INSTALLATION.md](docs/INSTALLATION.md) for details and verification.
 
 ### Verify the installation
 

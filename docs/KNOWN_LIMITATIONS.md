@@ -56,17 +56,18 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 ## Environment
 
 * **Python 3.9–3.14 was runtime-tested** at `v1.0.0` with the full 792-test
-  suite and all 8 examples; the prepared `1.0.1` tree (830 tests), all 8
-  examples and the compatibility smoke passed locally across the 9-combination
-  matrix. See [COMPATIBILITY.md](COMPATIBILITY.md) for exact interpreter and
-  NumPy versions. Remote GitHub Actions results have not been collected here.
+  suite and all 8 examples; the `1.0.1` tree (830 tests), all 8 examples and
+  the compatibility smoke passed locally and in remote GitHub Actions CI across
+  the 9-combination matrix. See [COMPATIBILITY.md](COMPATIBILITY.md) for exact
+  interpreter and NumPy versions.
 * **NumPy 1.24.0–2.6.0 was exercised** across the 1.0.1 matrix. The declared
   dependency is `numpy>=1.24`; NumPy 1.24.0 was tested on Python 3.9–3.11 where
   NumPy 1.24.x is supported, and intermediate releases are not individually
   pinned.
 * **Wheel/sdist builds and clean installs were verified** for `v1.0.0` and
-  locally for the prepared `1.0.1` artifacts (`python -m build`, `twine check`,
-  clean-venv wheel and sdist functional smoke installs); see
+  locally for the `1.0.1` artifacts (`python -m build`, `twine check`,
+  clean-venv wheel and sdist functional smoke installs), and `1.0.1` was
+  published and verified on TestPyPI (production PyPI pending); see
   [PACKAGING_AND_DISTRIBUTION.md](PACKAGING_AND_DISTRIBUTION.md).
 
 ## Serialization

@@ -104,7 +104,9 @@ always kept). `Trainer(checkpoint_dir=..., checkpoint_every=...)` appends one
 automatically.
 
 Resume with `Trainer(..., resume_from="checkpoints/checkpoint-0050.npz")`; the
-trainer loads it at the start of `train` and continues from the saved epoch.
+trainer loads it at the start of `train` and runs the configured `epochs` as
+additional epochs starting from the saved epoch (`start_epoch + epochs` total),
+restoring the saved history.
 
 ## `BestModelCheckpoint`
 

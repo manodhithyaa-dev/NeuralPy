@@ -1,8 +1,8 @@
 # Development Setup
 
 How to set up, verify and work in the NeuralPy repository. Every command and
-version below is grounded in `pyproject.toml`, `MANIFEST.in`, the prepared
-`.venv`, and the current test suite.
+version below is grounded in `pyproject.toml`, `MANIFEST.in`, the `.venv`, and
+the current test suite.
 
 ## Reference environment
 

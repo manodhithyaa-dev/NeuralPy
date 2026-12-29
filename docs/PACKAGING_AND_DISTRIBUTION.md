@@ -39,13 +39,23 @@ neuralpy = ["py.typed"]
 
 ## Installing
 
-### From PyPI (after the first release)
+### From TestPyPI (current 1.0.1 release)
+
+NeuralPy `1.0.1` is published on TestPyPI; production PyPI publication has not
+been completed. Install the pinned release while resolving NumPy from
+production PyPI:
 
 ```bash
-pip install neuralpy-framework
+python -m pip install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  neuralpy-framework==1.0.1
 ```
 
-The installed import remains:
+The `pypi` environment approval job for the `v1.0.1` release remains waiting;
+once approved, production installation will use `pip install
+neuralpy-framework==1.0.1` without the TestPyPI indexes. The installed import
+remains:
 
 ```python
 import neuralpy

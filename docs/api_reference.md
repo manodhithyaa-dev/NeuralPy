@@ -10,7 +10,7 @@ parameters; see docstrings in the source for full details.
 
 | Object | Summary |
 | --- | --- |
-| `Parameter(data, name=None, requires_grad=True, decay=True)` | Trainable float array with `.data`, `.grad`, `.requires_grad`, `.decay`, `.name`, `.mask`, `zero_grad()`, `apply_mask()`, `copy()`. |
+| `Parameter(data, name='', requires_grad=True, decay=True)` | Trainable float array with `.data`, `.grad`, `.requires_grad`, `.decay`, `.name`, `.mask`, `zero_grad()`, `apply_mask()`, `copy()`. |
 | `Module` | Base class with auto-registration of `Parameter`/`Module` children, `register_buffer`, `forward`, `__call__(*args, training=None)`, `backward`, `train()`, `eval()`, `training`, `rng`, `seed()`, `parameters()`, `named_parameters()`, `buffers()`, `named_buffers()`, `modules()`, `named_modules()`, `state_dict()`, `load_state_dict(state, strict=True)`, `count_params(trainable_only=True)`, `zero_grad()`, `auxiliary_loss()`. |
 | `Layer(Module)` | Legacy-compatible base exposing `params`/`grads` dictionary views. |
 | `ModuleList(modules=None)` | Ordered module container with list-like operations. |
@@ -115,6 +115,7 @@ is `(kh, kw, in_channels // groups, out_channels)`.
 
 | Name | Call / constructor |
 | --- | --- |
+| `Loss` | Base class for loss objects; calling a loss returns `(loss_scalar, grad_pred)`. |
 | `MSE` | `MSE()(pred, target)`; aligns `(N,)` with `(N, 1)`. |
 | `MAE` | `MAE()` |
 | `Huber` | `Huber(delta=1.0)` |
@@ -122,8 +123,9 @@ is `(kh, kw, in_channels // groups, out_channels)`.
 | `BinaryCrossEntropy` | `BinaryCrossEntropy()`; raw logits + targets in `[0, 1]`. |
 | `L1Regularizer`, `L2Regularizer`, `WeightDecay` | `(strength=0.01, decay_only=True)` regularization objects; penalty helpers `l1_penalty(parameters, strength=1.0)`, `l2_penalty(parameters, strength=1.0)`. |
 
-Registry: `register_loss(name, cls, aliases=...)`, `get_loss(name)`,
-`list_losses()`, `resolve_loss(spec)`.
+Registry: `register_loss(name, factory)`, `get_loss(name)`,
+`list_losses()`, `resolve_loss(spec)`. (`register_loss` has no `aliases`
+argument; register each name separately.)
 
 ## `neuralpy.optimizers`
 
@@ -201,7 +203,9 @@ which `Profiler.profile_layers` can profile per layer.
   patience=10, min_delta=0.0, mode="auto", restore_best_weights=True,
   baseline=None, verbose=0)`, `CheckpointManager(directory, every=1,
   max_to_keep=3, prefix="checkpoint")`, `BestModelCheckpoint`,
-  `save_training_checkpoint`, `load_training_checkpoint`.
+  `save_training_checkpoint`, `load_training_checkpoint(path, model,
+  optimizer=None, scheduler=None, callbacks=None, load_optimizer=True,
+  rng=None, strict=True)`.
 - Metrics: `Metric`, `Accuracy`, `BinaryAccuracy`, `MeanSquaredError`,
   `MeanAbsoluteError`, `R2Score`, `accuracy_score`, `confusion_matrix(y_true,
   y_pred, num_classes=None)`, `precision_recall_f1(y_true, y_pred,
@@ -214,7 +218,7 @@ which `Profiler.profile_layers` can profile per layer.
 | --- | --- |
 | `Backend`, `SequentialBackend`, `ThreadBackend`, `MultiprocessingBackend` | Execution backends with `execute(fn, items)`, `close()`, context-manager support. |
 | `make_backend(backend="thread", num_workers=None)` | Construct by alias: `sequential`, `thread`/`threads`, `process`/`multiprocessing`. |
-| `default_num_workers(num_workers=None)` | Resolve `None`/invalid to CPU count/4 heuristic. |
+| `default_num_workers(num_workers=None)` | Return `num_workers` when a positive integer is given; `None` resolves to `max(1, os.cpu_count() or 1)`. Invalid values raise an error. |
 | `DataParallelRunner(model, num_workers=None, backend="thread")` | `compute_gradients(x, y=None)`, `accumulate_gradients(x, y=None, scale=1.0)`, `train_step(x, y=None, clip_norm=None, clip_value=None)`, `fit(X, y=None, epochs=100, batch_size=32, validation_data=None, **kwargs)`, `close()`. |
 | `InferenceParallel(model, num_workers=None, backend="thread")` | `predict(x, batch_size=None)`, `__call__(x, batch_size=None)`, `close()`. |
 | `ExpertParallelExecutor(num_workers=None, backend="thread")` | `forward(x, indices, gates, experts, training=False)` / `backward(grad, cache, experts)` used by `MoELayer(..., expert_parallel=executor)`. |
@@ -247,8 +251,8 @@ which `Profiler.profile_layers` can profile per layer.
 ## `neuralpy.profiling`
 
 - Timing: `TimingResult` (dataclass with `to_dict()`), `time_function`,
-  `benchmark_forward(model, x, repeats=5, warmup=1)`,
-  `benchmark_inference(model, x, batch_size=None, repeats=5, warmup=1)`,
+  `benchmark_forward(model, x, training=False, repeats=10, warmup=1)`,
+  `benchmark_inference(model, x, batch_size=None, repeats=10, warmup=1)`,
   `benchmark_forward_backward(model, x, y=None, repeats=5, warmup=1)`,
   `benchmark_training_step(model, x, y=None, repeats=5, warmup=1)`,
   `benchmark_model(model, x, y=None, repeats=5, warmup=1, batch_size=None)`.
@@ -258,10 +262,11 @@ which `Profiler.profile_layers` can profile per layer.
   `buffer_memory(model)`, `gradient_memory(model, itemsize=None)`,
   `optimizer_state_memory(optimizer)`,
   `estimate_training_memory(model, optimizer_slots=None, itemsize=None)`,
-  `MemoryTracker(enabled=True)`. `optimizer_slots=None` uses the optimizer's
+  `MemoryTracker()` (no constructor arguments; set `tracker.enabled = False`
+  to disable an instance). `optimizer_slots=None` uses the optimizer's
   `state_slots` property (plain SGD: 0; Adam/AdamW: 2, or 3 with AMSGrad).
-- Layer profiling: `Profiler(model)`, `LayerProfile`,
-  `format_layer_profiles(profiles)`.
+- Layer profiling: `Profiler(model)`, `LayerProfile(name, layer_type,
+  output_shape, params, timing)`, `format_layer_profiles(profiles)`.
 
 ## `neuralpy.utils`
 

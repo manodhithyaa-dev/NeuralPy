@@ -7,10 +7,12 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 The current version is declared in [`pyproject.toml`](pyproject.toml) and exposed
 as `neuralpy.__version__`.
 
-## [1.0.1] — 2026-12-29 (prepared; not yet tagged or published)
+## [1.0.1] — 2026-12-29
 
 Patch release containing the final remediation pass after the historical
-`v1.0.0` tag. The `[1.0.0]` entry below is retained as the historical release
+`v1.0.0` tag. It is tagged `v1.0.1` and published as
+`neuralpy-framework==1.0.1` on TestPyPI; production PyPI publication has not
+been completed. The `[1.0.0]` entry below is retained as the historical release
 record; no existing 1.0.0 artifact or tag was modified.
 
 ### Fixed

@@ -148,7 +148,7 @@ These were fixed in the 1.0.0 remediation session (see the
   `0` optimizer bytes; Adam reports 2, AdamW/AMSGrad 3, RMSProp 1–3). Pass an
   explicit integer to override.
 
-### Behaviour changes in the prepared 1.0.1 patch
+### Behaviour changes in the 1.0.1 patch
 
 These changes were made in the final remediation pass and are documented in
 the [CHANGELOG](../CHANGELOG.md); `v1.0.0` artifacts are unchanged.

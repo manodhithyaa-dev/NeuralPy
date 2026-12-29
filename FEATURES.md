@@ -207,8 +207,8 @@ See [docs/PROFILING_AND_BENCHMARKING.md](docs/PROFILING_AND_BENCHMARKING.md),
 | Deterministic seeded training | Implemented | For deterministic layers, seeds and single-threaded execution. |
 | Seeded MoE dropout | Implemented (fixed) | `Expert`/`MoELayer` propagate the seeded RNG. |
 | Thread safety of shared stateful layers | Limited | Separate instances are independent; one `MoELayer` instance must not be shared concurrently. |
-| Python 3.9–3.14 support | Verified | Full 830-test suite, 8 examples and compatibility smoke passed locally in 9 Python/NumPy combinations (Python 3.9–3.14; NumPy 1.24.0–2.6.0, with the 1.24.0 floor on Python 3.9–3.11); CI matrix configured with Python 3.9 on `ubuntu-22.04`. Remote GitHub Actions results are not yet available. |
-| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.1-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. |
+| Python 3.9–3.14 support | Verified | Full 830-test suite, 8 examples and compatibility smoke passed locally and in remote GitHub Actions CI across 9 Python/NumPy matrix combinations (Python 3.9–3.14; NumPy 1.24.0–2.6.0, with the 1.24.0 floor on Python 3.9–3.11); Python 3.9 runs on `ubuntu-22.04`. |
+| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.1-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. `1.0.1` is published and verified on TestPyPI; production PyPI publication is pending. |
 | PyTorch baseline comparison | Optional | Benchmark script skips gracefully when PyTorch is absent. |
 
 ---

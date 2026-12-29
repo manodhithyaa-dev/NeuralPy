@@ -6,8 +6,11 @@ explicit forward/backward design (no autograd engine), and a small pure-Python
 package that installs from wheel or source.
 
 This guide takes you from installation to a trained model in a few minutes.
-For the full reference, see [README.md](README.md) and
-[USAGE_GUIDE.md](USAGE_GUIDE.md).
+Start with the [Introduction](docs/INTRODUCTION.md) for scope and design
+choices, follow the [Tutorials](docs/TUTORIALS.md) for complete worked models,
+and use the [README](README.md) as the documentation hub. For exhaustive
+details, see [USAGE_GUIDE.md](USAGE_GUIDE.md) and
+[docs/api_reference.md](docs/api_reference.md).
 
 ---
 
@@ -41,18 +44,26 @@ you can use it directly:
 # 1.0.1
 ```
 
-### From PyPI (after the first release)
+### From TestPyPI (current 1.0.1 release)
+
+NeuralPy `1.0.1` is published on TestPyPI. Production PyPI publication has not
+been completed, so pin the version and resolve NumPy from production PyPI:
 
 ```bash
-pip install neuralpy-framework
+python -m pip install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  neuralpy-framework==1.0.1
 ```
 
 The distribution name is `neuralpy-framework`; the import name remains
-`neuralpy`.
+`neuralpy`. See [docs/INSTALLATION.md](docs/INSTALLATION.md) for full setup and
+troubleshooting.
 
 ### From a local build
 
 ```bash
+python -m pip install ".[build]"
 python -m build
 pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 ```
@@ -224,6 +235,11 @@ See [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md) for details and caveats.
 
 | I want to… | Read |
 | --- | --- |
+| Understand the core objects and conventions | [docs/CORE_CONCEPTS.md](docs/CORE_CONCEPTS.md) |
+| Follow complete tutorials | [docs/TUTORIALS.md](docs/TUTORIALS.md) |
+| Explore advanced features and extension points | [docs/ADVANCED_FEATURES.md](docs/ADVANCED_FEATURES.md) |
+| Run the repository examples | [docs/EXAMPLES_GUIDE.md](docs/EXAMPLES_GUIDE.md) |
+| Diagnose an error | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [docs/FAQ.md](docs/FAQ.md) |
 | Understand how backprop works here | [docs/MATHEMATICAL_FOUNDATIONS.md](docs/MATHEMATICAL_FOUNDATIONS.md), [docs/BACKPROPAGATION.md](docs/BACKPROPAGATION.md) |
 | Use every layer, loss and optimizer | [docs/LAYERS.md](docs/LAYERS.md), [docs/LOSS_FUNCTIONS.md](docs/LOSS_FUNCTIONS.md), [docs/OPTIMIZERS.md](docs/OPTIMIZERS.md) |
 | Train with callbacks, scheduling and early stopping | [docs/TRAINING_GUIDE.md](docs/TRAINING_GUIDE.md) |

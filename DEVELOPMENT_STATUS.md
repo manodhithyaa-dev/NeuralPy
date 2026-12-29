@@ -1,11 +1,25 @@
 # NeuralPy Development Status
 
-**Status:** Phase 13 complete; `v1.0.0` TestPyPI release recorded; final remediation for prepared `1.0.1` complete.
-**Version:** 1.0.1 (prepared; not yet tagged or published)
+**Status:** Phase 13 complete; `v1.0.1` tagged, published to TestPyPI and verified; remote CI and release workflows passed; production PyPI publication not completed.
+**Version:** 1.0.1 (tagged `v1.0.1`, published on TestPyPI; production PyPI pending approval)
 **Last verified:** 2026-12-29
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
 Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1;
 local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
+
+> **v1.0.1 release update (2026-12-29):** the `v1.0.1` tag was pushed at
+> commit `64a0c5c`. The remote CI compatibility workflow passed all 9
+> Python 3.9–3.14 / NumPy 1.24.0–2.6.0 matrix jobs and the package job. The
+> tag-triggered Release workflow passed the build job and published
+> `neuralpy-framework==1.0.1` to TestPyPI; the production `pypi` approval job
+> remains waiting and production PyPI remains untouched. A fresh-venv TestPyPI
+> install and functional smoke validation (wheel and sdist, 249 exports,
+> training, serialization, checkpoints, MoE, numerical edge cases) passed with
+> `pip check` clean. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md),
+> [docs/PACKAGING_AND_DISTRIBUTION.md](docs/PACKAGING_AND_DISTRIBUTION.md),
+> [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and [CHANGELOG.md](CHANGELOG.md).
+> Sections below are the historical development and pre-release log unless
+> noted.
 
 > **v1.0.0 release-preparation update (2026-12-29, historical):** the distribution name is
 > `neuralpy-framework` (import package remains `neuralpy`), the full **792-test**
@@ -22,7 +36,7 @@ local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 > [audit/PYPI_RELEASE_READINESS_REPORT.md](audit/PYPI_RELEASE_READINESS_REPORT.md).
 > Sections below are the historical Phase 13 development log unless noted.
 
-> **Final remediation update (2026-12-29, prepared 1.0.1):** closed the
+> **Final remediation update (2026-12-29, historical, before the `v1.0.1` tag):** closed the
 > remaining F-01 edge cases (`softmax`/`log_softmax` NaN/`+inf` propagation and
 > overflow-warning suppression for extreme finite rows), added F-04 deterministic
 > callback/early-stopping restoration precedence (including buffer-only state
@@ -36,7 +50,8 @@ local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 > release facts, audit reports and benchmark results were preserved unchanged.
 > Local `1.0.1` wheel/sdist build, `twine check`, and clean-venv wheel/sdist
 > install smoke tests passed and are recorded in the workspace final-review
-> reports; nothing was published or tagged in this pass. Sections below remain
+> reports; at that point nothing had yet been published or tagged (the
+> subsequent `v1.0.1` release updates are recorded above). Sections below remain
 > the historical Phase 13 development log unless noted.
 
 ## Completed work

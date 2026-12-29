@@ -51,12 +51,14 @@ The required reviewer on `pypi` is what provides the manual approval gate:
 the `publish-pypi` job waits until a reviewer approves the deployment. Do not
 add `PYPI_API_TOKEN` or any password secret; Trusted Publishing uses OIDC.
 
-### 1.2 PyPI pending Trusted Publisher
+### 1.2 PyPI Trusted Publisher
 
 Sign in to <https://pypi.org/>, then open
 **Account settings → Publishing** (or
-<https://pypi.org/manage/account/publishing/>) and add a **Pending Trusted
-Publisher** with exactly:
+<https://pypi.org/manage/account/publishing/>) and ensure a Trusted Publisher
+exists with exactly (a pending publisher becomes a normal publisher after the
+first successful upload; the production `pypi` job for `v1.0.1` is still
+waiting for environment approval):
 
 | Field | Value |
 | --- | --- |
@@ -69,12 +71,13 @@ Publisher** with exactly:
 The workflow filename is `release.yml` (not the full path), matching
 `.github/workflows/release.yml`.
 
-### 1.3 TestPyPI pending Trusted Publisher
+### 1.3 TestPyPI Trusted Publisher
 
 TestPyPI is a separate index with separate account settings. Sign in to
 <https://test.pypi.org/>, open **Account settings → Publishing** (or
-<https://test.pypi.org/manage/account/publishing/>) and add a **Pending
-Trusted Publisher** with:
+<https://test.pypi.org/manage/account/publishing/>) and ensure a Trusted
+Publisher exists with (active and exercised by the `v1.0.0` and `v1.0.1`
+releases):
 
 | Field | Value |
 | --- | --- |
@@ -86,12 +89,11 @@ Trusted Publisher** with:
 
 The two publishers are deliberately separate: TestPyPI uses environment
 `testpypi` and the `https://test.pypi.org/legacy/` repository URL, while
-production PyPI uses environment `pypi` and the default PyPI endpoint. A
-pending publisher becomes a normal publisher after the first successful upload.
+production PyPI uses environment `pypi` and the default PyPI endpoint.
 
 ### 1.4 Verify configuration before tagging
 
-- Confirm the four pending-publisher fields above on both indices.
+- Confirm the four publisher fields above on both indices.
 - Confirm the repository has both environments and `pypi` has required
   reviewers and tag restrictions.
 - Confirm the tag's commit is the reviewed commit and `pyproject.toml` /
@@ -141,16 +143,25 @@ Expected artifacts:
 
 `dist/` is ignored by Git and must not be committed.
 
-## 4. First TestPyPI release — exact steps (historical `v1.0.0` record)
+## 4. TestPyPI release record — `v1.0.0` and `v1.0.1`
 
-> The commands below record the completed `v1.0.0` TestPyPI release and the
-> still-pending production approval. The prepared `1.0.1` version has **not**
-> been tagged or published; when releasing it, use the same steps with
-> `v1.0.1` and `neuralpy-framework==1.0.1` instead of the historical pins.
+> **Release status (2026-12-29):** both `v1.0.0` and `v1.0.1` are tagged and
+> published to TestPyPI. The `v1.0.1` tag is at commit `64a0c5c`; its remote CI
+> compatibility workflow passed all 9 matrix jobs plus the package job, and the
+> Release workflow passed the build job and TestPyPI publication. TestPyPI
+> `1.0.1` was verified in a fresh virtual environment (wheel and sdist, `pip
+> check` clean, 249 exports, training/serialization/checkpoint/MoE/numerical
+> smoke checks). The production `pypi` approval job remains waiting and
+> production PyPI is untouched for both versions.
+>
+> The commands below record the completed `v1.0.0` TestPyPI release as a
+> historical template. To repeat for a newer version, substitute its tag and
+> pin (for example `v1.0.1` and `neuralpy-framework==1.0.1`); do not reuse an
+> already-published version.
 
 Do not run these commands until the manual configuration in section 1 is in
-place and the release commit is reviewed. They create and push the first
-release tag; the tag push is the only trigger for the workflow.
+place and the release commit is reviewed. They create and push a release tag;
+the tag push is the only trigger for the workflow.
 
 ```bash
 # 1. Confirm the exact release commit and version.
@@ -227,8 +238,9 @@ artifact to <https://pypi.org/project/neuralpy-framework/> with Trusted
 Publishing and PEP 740 attestations. No `twine upload` command and no API token
 are used.
 
-If you are starting from a commit whose tag has not yet been pushed, the exact
-tag commands are the same as section 4:
+If you are starting from a commit whose tag has not yet been pushed, use the
+same pattern as section 4 with the actual new version (the `v1.0.0` pins below
+are placeholders and the production verify command should use the new version):
 
 ```bash
 git status --short

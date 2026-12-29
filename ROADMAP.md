@@ -1,15 +1,15 @@
 # NeuralPy Roadmap
 
-**Current version:** 1.0.1 (prepared, not yet tagged or published; see [`pyproject.toml`](pyproject.toml)).
+**Current version:** 1.0.1 (tagged `v1.0.1` and published on TestPyPI; production PyPI publication is pending approval; see [`pyproject.toml`](pyproject.toml)).
 **Status:** Phase 13 complete — implemented, tested, benchmarked, documented and
 packaged. The items below are future enhancements, not unfinished core features.
 
 This roadmap is grounded in the "Remaining work / possible future improvements"
 section of [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) and the known
 limitations listed in the [README](README.md#known-limitations). Nothing here is
-a commitment to a version number or date; `v1.0.0` is the only tagged and
-TestPyPI-published version, and both `1.0.0` and the prepared `1.0.1` release notes
-are recorded in the [CHANGELOG](CHANGELOG.md).
+a commitment to a version number or date. Both `v1.0.0` and `v1.0.1` are tagged
+and published on TestPyPI; production PyPI publication has not been approved,
+and both release notes are recorded in the [CHANGELOG](CHANGELOG.md).
 
 ## Guiding principles
 
@@ -40,10 +40,11 @@ are recorded in the [CHANGELOG](CHANGELOG.md).
 - **Larger end-to-end validation.** Train on real datasets (for example an
   MNIST-like set, or Iris via `legacy/main.py` when network access is
   available) and publish accuracy/loss curves beyond the current smoke tests.
-- **Broader dependency testing.** The 1.0.1 local matrix exercises the declared
-  lower bound `numpy==1.24.0` on Python 3.9–3.11 and the latest compatible
-  NumPy (up to 2.6.0) on Python 3.9–3.14; intermediate NumPy releases are not
-  individually pinned, and GitHub Actions remote results are still pending.
+- **Broader dependency testing.** The 1.0.1 compatibility matrix (local Docker
+  and remote GitHub Actions CI) exercises the declared lower bound
+  `numpy==1.24.0` on Python 3.9–3.11 and the latest compatible NumPy (up to
+  2.6.0) on Python 3.9–3.14; intermediate NumPy releases are not individually
+  pinned.
 
 ## Medium-term
 

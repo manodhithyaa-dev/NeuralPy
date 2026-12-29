@@ -1,6 +1,21 @@
 # NeuralPy User Guides
 
-Practical, runnable patterns for the main workflows. All snippets assume:
+This is the index of task-oriented guides and deep dives. New users should
+start with the [Introduction](INTRODUCTION.md), [Installation](INSTALLATION.md),
+[Getting Started](../GETTING_STARTED.md), [Core Concepts](CORE_CONCEPTS.md),
+and [Tutorials](TUTORIALS.md).
+
+| Topic | Guides |
+| --- | --- |
+| Learn the basics | [Introduction](INTRODUCTION.md), [Installation](INSTALLATION.md), [Getting Started](../GETTING_STARTED.md), [Core Concepts](CORE_CONCEPTS.md), [Tutorials](TUTORIALS.md) |
+| Build models | [Layers](LAYERS.md), [Activations](ACTIVATIONS.md), [CNN Guide](CNN_GUIDE.md), [Attention and Transformers](ATTENTION_AND_TRANSFORMERS.md), [Neural Networks](NEURAL_NETWORKS.md), [VAE Guide](VAE_GUIDE.md), [MoE Guide](MOE_GUIDE.md) |
+| Train and evaluate | [Training Guide](TRAINING_GUIDE.md), [Loss Functions](LOSS_FUNCTIONS.md), [Optimizers](OPTIMIZERS.md), [Regularization](REGULARIZATION.md), [Initialization](INITIALIZATION.md), [Gradient Validation](GRADIENT_VALIDATION.md) |
+| Save, resume, and reuse data | [Checkpoints and Serialization](CHECKPOINTS_AND_SERIALIZATION.md), [Data Pipeline](DATA_PIPELINE.md), [Reproducibility](REPRODUCIBILITY.md) |
+| Advanced topics | [Advanced Features](ADVANCED_FEATURES.md), [Parallel Processing](PARALLEL_PROCESSING.md), [Thread Safety](THREAD_SAFETY.md), [Profiling and Benchmarking](PROFILING_AND_BENCHMARKING.md), [Benchmarks](benchmarks.md) |
+| Understand internals | [Architecture](architecture.md), [Mathematical Foundations](MATHEMATICAL_FOUNDATIONS.md), [Backpropagation](BACKPROPAGATION.md), [Numerical Stability](NUMERICAL_STABILITY.md), [Project Structure](PROJECT_STRUCTURE.md) |
+| Reference, help, and contributing | [API Reference](api_reference.md), [Usage Guide](../USAGE_GUIDE.md), [Examples Guide](EXAMPLES_GUIDE.md), [Troubleshooting](TROUBLESHOOTING.md), [FAQ](FAQ.md), [Debugging Guide](DEBUGGING_GUIDE.md), [Known Limitations](KNOWN_LIMITATIONS.md), [Migration Guide](MIGRATION_GUIDE.md), [Testing Guide](TESTING_GUIDE.md), [Adding New Layers](ADDING_NEW_LAYERS.md), [Adding New Optimizers](ADDING_NEW_OPTIMIZERS.md) |
+
+The practical patterns below cover the main workflows. All snippets assume:
 
 ```python
 import numpy as np
@@ -127,7 +142,7 @@ history = trainer.train(X_train, y_train)
 # Later: resume from a saved checkpoint file (CheckpointManager writes
 # checkpoints/checkpoint-<epoch>.npz, e.g. checkpoint-0050.npz after 50 epochs)
 trainer2 = nf.Trainer(
-    model, epochs=20, checkpoint_dir="checkpoints",
+    model, epochs=20, checkpoint_dir="checkpoints",   # 20 additional epochs -> total 70
     resume_from="checkpoints/checkpoint-0050.npz",
 )
 trainer2.train(X_train, y_train)

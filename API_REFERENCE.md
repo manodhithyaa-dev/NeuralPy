@@ -16,7 +16,7 @@ the primary parameters; defaults matter.
 
 | Name | Signature / summary |
 | --- | --- |
-| `Parameter` | `Parameter(data, name=None, requires_grad=True, decay=True)` — float array with `.data`, `.grad`, `.requires_grad`, `.decay`, `.name`, `.mask`, `zero_grad()`, `apply_mask()`, `copy()`. |
+| `Parameter` | `Parameter(data, name='', requires_grad=True, decay=True)` — float array with `.data`, `.grad`, `.requires_grad`, `.decay`, `.name`, `.mask`, `zero_grad()`, `apply_mask()`, `copy()`. |
 | `Module` | Base class: automatic child registration; `forward(x, training=None)` / `__call__(*args, training=None)`; `backward(grad)`; `train()`, `eval()`, `.training`; `.rng`, `seed(seed)`; `parameters()`, `named_parameters()`, `buffers()`, `named_buffers()`, `modules()`, `named_modules()`, `register_buffer()`, `register_parameter()`; `state_dict()`, `load_state_dict(state, strict=True)`; `count_params(trainable_only=True)`, `zero_grad()`, `auxiliary_loss()`. |
 | `Layer(Module)` | Legacy-compatible base with `params`/`grads` dict views. |
 | `ModuleList(modules=None)` | Ordered container with list-like operations. |

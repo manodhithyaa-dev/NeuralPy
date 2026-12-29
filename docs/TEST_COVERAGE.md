@@ -79,13 +79,13 @@ From `audit/TEST_COVERAGE_GAPS.md`:
 
 ## Environment verification and remaining gaps
 
-* Python 3.9–3.14 runtime behaviour is verified locally for 1.0.1: all 830 tests,
-  all 8 examples and the compatibility smoke passed across the 9-combination
-  matrix (NumPy 1.24.0–2.6.0; minimum NumPy exercised on Python 3.9–3.11 where
-  NumPy 1.24.x is supported). Remote GitHub Actions results are pending.
-* The 1.0.1 wheel and minimal sdist were rebuilt, passed `twine check`, and
-  installed successfully in clean virtual environments with functional smoke
-  checks; the historical v1.0.0 artifacts remain unchanged.
+* Python 3.9–3.14 runtime behaviour is verified for 1.0.1 locally and in remote
+  GitHub Actions CI: all 830 tests, all 8 examples and the compatibility smoke
+  passed across the 9-combination matrix (NumPy 1.24.0–2.6.0; minimum NumPy
+  exercised on Python 3.9–3.11 where NumPy 1.24.x is supported).
+* The 1.0.1 wheel and minimal sdist passed `twine check`, clean-venv install
+  smoke tests, and publication/verification on TestPyPI; the historical v1.0.0
+  artifacts remain unchanged.
 * Intermediate NumPy releases between the pinned 1.24.0 floor and each
   interpreter's latest compatible release are not individually tested.
 
