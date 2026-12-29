@@ -35,6 +35,12 @@ def _check_bits(bits) -> int:
     return bits
 
 
+def _check_bool(value, name: str) -> bool:
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError(f"{name} must be a bool")
+    return bool(value)
+
+
 def _reduce_axes(ndim: int, axis):
     if axis is None:
         return None, None
@@ -87,6 +93,7 @@ def quantize_tensor(values, bits: int = 8, axis: int | None = None, symmetric: b
         (float64 inputs).
     """
     bits = _check_bits(bits)
+    symmetric = _check_bool(symmetric, "symmetric")
     data = np.asarray(values, dtype=np.float64)
     if data.ndim == 0:
         data = data.reshape(1)
@@ -192,10 +199,9 @@ def quantize_model(
     ``model._quantization``.
     """
     bits = _check_bits(bits)
-    if not isinstance(per_channel, (bool, np.bool_)):
-        raise TypeError("per_channel must be a bool")
-    per_channel = bool(per_channel)
-    symmetric = bool(symmetric)
+    per_channel = _check_bool(per_channel, "per_channel")
+    symmetric = _check_bool(symmetric, "symmetric")
+    include_bias = _check_bool(include_bias, "include_bias")
     params_report = {}
     float_bytes = 0
     packed_weight_bytes = 0
@@ -270,8 +276,8 @@ def estimate_quantized_size(
     estimate only — NumPyForge does not store weights in packed int format.
     """
     bits = _check_bits(bits)
-    per_channel = bool(per_channel)
-    symmetric = bool(symmetric)
+    per_channel = _check_bool(per_channel, "per_channel")
+    symmetric = _check_bool(symmetric, "symmetric")
     float_bytes = 0
     packed = 0
     overhead = 0

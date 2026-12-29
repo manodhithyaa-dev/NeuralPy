@@ -17,6 +17,11 @@ from ..core.parameter import Parameter
 
 
 def _validate_amount(amount) -> float:
+    # ``bool`` is rejected explicitly (it is an ``int``) while conversion
+    # errors keep their historical types: ``float("half")`` raises ValueError
+    # and ``float([...])`` raises TypeError.
+    if isinstance(amount, (bool, np.bool_)):
+        raise TypeError("amount must be a real number, not a bool")
     amount = float(amount)
     if not np.isfinite(amount) or not 0.0 <= amount < 1.0:
         raise ValueError(f"amount must be a finite number in [0, 1), got {amount!r}")
@@ -190,16 +195,31 @@ def apply_pruning(
     ``include_bias=True``.  ``amount`` applies per parameter.
     """
     amount = _validate_amount(amount)
-    names = []
-    for name, p in model.named_parameters():
-        if not p.requires_grad:
-            continue
-        if not (p.decay or include_bias):
-            continue
-        prune_parameter(p, amount, dim=dim, method=method, accumulate=accumulate)
-        names.append(name)
-    if not names:
+    if not isinstance(include_bias, (bool, np.bool_)):
+        raise TypeError("include_bias must be a bool")
+    if not isinstance(accumulate, (bool, np.bool_)):
+        raise TypeError("accumulate must be a bool")
+    method = _normalise_method(method)
+    if dim is not None and (
+        isinstance(dim, (bool, np.bool_)) or not isinstance(dim, (int, np.integer))
+    ):
+        raise TypeError(f"dim must be an integer or None, got {dim!r}")
+    targets = [
+        (name, p)
+        for name, p in model.named_parameters()
+        if p.requires_grad and (p.decay or include_bias)
+    ]
+    if not targets:
         raise ValueError("No eligible trainable parameters found to prune")
+    # Compute every mask before mutating any parameter so an invalid dim or
+    # method cannot leave the model partially pruned.
+    masks = [
+        (name, p, compute_mask(p, amount, dim=dim, method=method)) for name, p in targets
+    ]
+    names = []
+    for name, p, mask in masks:
+        set_parameter_mask(p, mask, accumulate=accumulate)
+        names.append(name)
     stats = pruning_statistics(model)
     stats["pruned_parameters"] = names
     stats["target_count"] = len(names)

@@ -24,6 +24,35 @@ def check_int(value, name: str) -> int:
     return int(value)
 
 
+def check_finite_number(value, name: str) -> float:
+    """Validate a real (non-bool, non-string) scalar and return it as a finite float."""
+    if isinstance(value, (bool, np.bool_, str, bytes, complex, np.complexfloating)):
+        raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(f"{name} must be a real number, got {type(value).__name__}") from exc
+    if not np.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    return number
+
+
+def check_nonnegative_finite(value, name: str) -> float:
+    """Validate a finite real scalar >= 0."""
+    number = check_finite_number(value, name)
+    if number < 0.0:
+        raise ValueError(f"{name} must be a non-negative finite number, got {value!r}")
+    return number
+
+
+def check_positive_finite(value, name: str) -> float:
+    """Validate a strictly positive finite real scalar."""
+    number = check_nonnegative_finite(value, name)
+    if number <= 0.0:
+        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
+    return number
+
+
 def check_probability(value, name: str, allow_one: bool = True) -> float:
     """Validate a probability-like scalar in [0, 1]."""
     if (
@@ -81,6 +110,9 @@ def check_finite(x: np.ndarray, name: str = "array") -> None:
 __all__ = [
     "check_positive_int",
     "check_int",
+    "check_finite_number",
+    "check_nonnegative_finite",
+    "check_positive_finite",
     "check_probability",
     "check_array",
     "check_same_shape",
