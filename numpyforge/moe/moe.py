@@ -8,7 +8,7 @@ import numpy as np
 
 from ..core.layer import Module, ModuleList
 from ..utils.random import get_rng
-from ..utils.validation import check_positive_int
+from ..utils.validation import check_nonnegative_finite, check_positive_finite, check_positive_int, check_probability
 from .balancing import load_balancing_grad, load_balancing_loss
 from .dispatch import (
     dense_dispatch_backward,
@@ -128,17 +128,11 @@ class MoELayer(Module):
         if normalize_gates is None:
             normalize_gates = self.strategy == "topk" and self.top_k > 1
         self.normalize_gates = bool(normalize_gates)
-        aux_loss_weight = float(aux_loss_weight)
-        if not np.isfinite(aux_loss_weight) or aux_loss_weight < 0.0:
-            raise ValueError(f"aux_loss_weight must be non-negative and finite, got {aux_loss_weight}")
-        self.aux_loss_weight = aux_loss_weight
+        self.aux_loss_weight = check_nonnegative_finite(aux_loss_weight, "aux_loss_weight")
         self.activation = activation if isinstance(activation, str) else type(activation).__name__
-        dropout = float(dropout)
-        if not 0.0 <= dropout < 1.0:
-            raise ValueError(f"dropout must be in [0, 1), got {dropout}")
-        self.dropout = dropout
+        self.dropout = check_probability(dropout, "dropout", allow_one=False)
         self.init = init
-        self.router_temperature = float(router_temperature)
+        self.router_temperature = check_positive_finite(router_temperature, "router_temperature")
         self.router_bias = bool(router_bias)
         if expert_parallel is not None:
             if self.strategy != "topk" or self.dispatch != "sparse":

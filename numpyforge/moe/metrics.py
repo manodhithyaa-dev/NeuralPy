@@ -11,7 +11,24 @@ def _probs(probs):
     p = np.asarray(probs, dtype=np.float64)
     if p.ndim != 2:
         raise ValueError(f"probs must be 2-D (tokens, experts), got shape {p.shape}")
+    if p.shape[0] == 0 or p.shape[1] == 0:
+        raise ValueError(f"probs cannot be empty, got shape {p.shape}")
+    if not np.all(np.isfinite(p)) or np.any(p < 0.0):
+        raise ValueError("probs must be finite and non-negative")
     return p
+
+
+def _validate_idx(idx, n_tokens):
+    arr = np.asarray(idx)
+    if arr.ndim != 2:
+        raise ValueError(f"topk_indices must be 2-D (tokens, top_k), got shape {arr.shape}")
+    if arr.dtype == object or not np.issubdtype(arr.dtype, np.integer):
+        raise TypeError(f"topk_indices must have an integer dtype, got {arr.dtype}")
+    if arr.shape[0] != n_tokens:
+        raise ValueError(f"topk_indices has {arr.shape[0]} rows but probs has {n_tokens} tokens")
+    if arr.shape[1] == 0:
+        raise ValueError("topk_indices must have at least one expert slot")
+    return arr
 
 
 def expert_load(probs=None, topk_indices=None) -> dict:
@@ -30,9 +47,13 @@ def expert_load(probs=None, topk_indices=None) -> dict:
     idx = np.asarray(topk_indices)
     if idx.ndim != 2:
         raise ValueError("topk_indices must be 2-D (tokens, top_k)")
+    if p is not None and idx.shape[0] != p.shape[0]:
+        raise ValueError(f"topk_indices has {idx.shape[0]} rows but probs has {p.shape[0]} tokens")
     # When probabilities are supplied the expert count is known even if some
     # experts received no assignments (they still count as under-utilized).
     e = p.shape[1] if p is not None else (int(idx.max()) + 1 if idx.size else 0)
+    if e <= 0:
+        raise ValueError("topk_indices must contain at least one expert assignment")
     counts = assignment_counts(idx, e)
     total = counts.sum()
     fractions = counts / total if total > 0 else np.zeros_like(counts)
@@ -121,7 +142,20 @@ def routing_statistics(probs, topk_indices=None, topk_gates=None, aux_loss: floa
     p = _probs(probs)
     if topk_indices is None:
         topk_indices = np.argmax(p, axis=1, keepdims=True)
-    idx = np.asarray(topk_indices)
+    idx = _validate_idx(topk_indices, p.shape[0])
+    gates_arr = None
+    if topk_gates is not None:
+        gates_arr = np.asarray(topk_gates, dtype=np.float64)
+        if gates_arr.shape != idx.shape:
+            raise ValueError(
+                f"topk_gates shape {gates_arr.shape} does not match topk_indices shape {idx.shape}"
+            )
+        if not np.all(np.isfinite(gates_arr)):
+            raise ValueError("topk_gates must be finite")
+    if isinstance(aux_loss, (bool, np.bool_)) or not isinstance(aux_loss, (int, float, np.integer, np.floating)):
+        raise ValueError("aux_loss must be a finite real number")
+    if not np.isfinite(float(aux_loss)):
+        raise ValueError("aux_loss must be finite")
     load = expert_load(probs=p, topk_indices=idx)
     split = token_specialization_split(p)
     stats = {
@@ -130,11 +164,11 @@ def routing_statistics(probs, topk_indices=None, topk_gates=None, aux_loss: floa
         "num_experts": int(p.shape[1]),
         "probs": p,
         "indices": idx,
-        "gates": None if topk_gates is None else np.asarray(topk_gates, dtype=np.float64),
+        "gates": gates_arr,
         "expert_counts": load["counts"],
         "expert_fractions": load["fractions"],
         "utilization": float(np.mean(load["counts"] > 0)),
-        "imbalance": load_imbalance(topk_indices=idx),
+        "imbalance": load_imbalance(probs=p, topk_indices=idx),
         "entropy": router_entropy(p),
         "normalized_entropy": router_entropy(p, normalize=True),
         "confidence": router_confidence(p),
@@ -158,6 +192,16 @@ def token_specialization_split(probs, features=None) -> dict:
     """
     p = _probs(probs)
     n, e = p.shape
+    f = None
+    if features is not None:
+        try:
+            f = np.asarray(features, dtype=np.float64)
+        except (TypeError, ValueError) as exc:
+            raise TypeError("features must be a numeric 2-D array") from exc
+        if f.ndim != 2 or f.shape[0] != n:
+            raise ValueError(f"features must have shape ({n}, D), got {f.shape}")
+        if f.shape[1] == 0 or not np.all(np.isfinite(f)):
+            raise ValueError("features must be non-empty and finite")
     order = np.argsort(-p.max(axis=1), kind="stable")
     chunks = np.array_split(order, e)
     ownership = np.zeros((e, e), dtype=np.float64)
@@ -166,10 +210,7 @@ def token_specialization_split(probs, features=None) -> dict:
         if chunk.size == 0:
             continue
         ownership[i] = np.bincount(np.argmax(p[chunk], axis=1), minlength=e) / chunk.size
-        if features is not None:
-            f = np.asarray(features, dtype=np.float64)
-            if f.ndim != 2 or f.shape[0] != n:
-                raise ValueError(f"features must have shape ({n}, D), got {f.shape}")
+        if f is not None:
             means.append(f[chunk].mean(axis=0))
     out = {"chunk_ownership": ownership, "sorted_indices": order}
     if features is not None:
@@ -185,9 +226,13 @@ def routing_visualization_data(probs, topk_indices=None, num_bins: int = 10) -> 
     histogram (``hist_counts``, ``hist_edges``).
     """
     p = _probs(probs)
+    if isinstance(num_bins, (bool, np.bool_)) or not isinstance(num_bins, (int, np.integer)):
+        raise TypeError(f"num_bins must be a positive integer, got {type(num_bins).__name__}")
+    if int(num_bins) <= 0:
+        raise ValueError(f"num_bins must be positive, got {num_bins!r}")
     if topk_indices is None:
         topk_indices = np.argmax(p, axis=1, keepdims=True)
-    idx = np.asarray(topk_indices)
+    idx = _validate_idx(topk_indices, p.shape[0])
     conf = p.max(axis=1)
     safe = np.where(p > 0, p, 1.0)
     ent = -np.sum(np.where(p > 0, p * np.log(safe), 0.0), axis=1)

@@ -2,15 +2,32 @@
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from ..core.initialization import resolve_init_name
-from ..core.layer import Module, ModuleList
+from ..core.layer import Layer, Module, ModuleList
 from ..layers.activations import get_activation
 from ..layers.dense import Dense
 from ..layers.dropout import Dropout
 from ..utils.random import get_rng
 from ..utils.validation import check_positive_int
+
+
+def _fresh_activation(spec):
+    """Return an independent activation instance for one hidden layer.
+
+    ``get_activation`` returns a ``Layer`` instance unchanged, so a caller that
+    passes a pre-built activation would otherwise have the *same* object shared
+    across every hidden layer.  Stateful activations (``ReLU``, ``LeakyReLU``,
+    ``Sigmoid``, ...) cache their forward mask on ``self``, so sharing one
+    instance corrupts the backward pass.  Deep-copying gives each layer its own
+    instance; string specs already produce a new instance per call.
+    """
+    if isinstance(spec, Layer):
+        return copy.deepcopy(spec)
+    return get_activation(spec)
 
 
 def _as_tuple_dims(dims):
@@ -42,6 +59,7 @@ class Expert(Module):
         activation: str = "relu",
         dropout: float = 0.0,
         init: str = "he",
+        rng=None,
         seed=None,
     ):
         super().__init__()
@@ -55,15 +73,17 @@ class Expert(Module):
         self.activation = activation if isinstance(activation, str) else type(activation).__name__
         self.init = init
         layers = []
-        rng = get_rng(seed) if seed is not None else None
+        rng = get_rng(seed) if seed is not None else rng
         prev = self.input_dim
         for i, width in enumerate(self.hidden_dims):
             layers.append(Dense(prev, width, init=init, rng=rng))
-            act = get_activation(activation)
+            act = _fresh_activation(activation)
             if act is not None:
                 layers.append(act)
             if dropout > 0.0:
-                layers.append(Dropout(dropout))
+                # Share the expert's own generator so dropout is reproducible
+                # from ``seed`` and never consumes the process-global RNG.
+                layers.append(Dropout(dropout, rng=rng))
             prev = width
         # Output layer uses a gentler scale so initial expert outputs are not saturated.
         layers.append(Dense(prev, self.output_dim, init="xavier", rng=rng))

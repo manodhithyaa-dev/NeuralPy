@@ -5,10 +5,26 @@ from __future__ import annotations
 import numpy as np
 
 
-def _counts(topk_indices, num_experts: int) -> np.ndarray:
+def _validate_num_experts(num_experts) -> int:
+    if isinstance(num_experts, (bool, np.bool_)) or not isinstance(num_experts, (int, np.integer)):
+        raise TypeError(f"num_experts must be a positive integer, got {type(num_experts).__name__}")
+    if num_experts <= 0:
+        raise ValueError(f"num_experts must be positive, got {num_experts!r}")
+    return int(num_experts)
+
+
+def _validate_indices(topk_indices) -> np.ndarray:
     idx = np.asarray(topk_indices)
     if idx.ndim != 2:
         raise ValueError(f"topk_indices must be 2-D (tokens, top_k), got shape {idx.shape}")
+    if idx.dtype == object or not np.issubdtype(idx.dtype, np.integer):
+        raise TypeError(f"topk_indices must have an integer dtype, got {idx.dtype}")
+    return idx
+
+
+def _counts(topk_indices, num_experts: int) -> np.ndarray:
+    num_experts = _validate_num_experts(num_experts)
+    idx = _validate_indices(topk_indices)
     if idx.size and (idx.min() < 0 or idx.max() >= num_experts):
         raise ValueError(f"expert indices must be in [0, {num_experts})")
     return np.bincount(idx.reshape(-1), minlength=num_experts).astype(np.float64)
@@ -32,11 +48,18 @@ def load_balancing_loss(probs, topk_indices, num_experts: int | None = None) -> 
     if p.ndim != 2:
         raise ValueError(f"probs must be 2-D, got shape {p.shape}")
     n, e = p.shape
+    if n == 0 or e == 0:
+        raise ValueError(f"probs cannot be empty, got shape {p.shape}")
+    if not np.all(np.isfinite(p)) or np.any(p < 0.0):
+        raise ValueError("probs must be finite and non-negative")
     if num_experts is None:
         num_experts = e
     if num_experts != e:
         raise ValueError(f"num_experts={num_experts} does not match probs.shape[1]={e}")
-    counts = _counts(topk_indices, e)
+    idx = _validate_indices(topk_indices)
+    if idx.shape[0] != n:
+        raise ValueError(f"topk_indices has {idx.shape[0]} rows but probs has {n} tokens")
+    counts = _counts(idx, e)
     total = counts.sum()
     if total == 0:
         raise ValueError("no expert assignments found")
@@ -55,9 +78,16 @@ def load_balancing_grad(probs, topk_indices, num_experts: int | None = None) -> 
     if p.ndim != 2:
         raise ValueError(f"probs must be 2-D, got shape {p.shape}")
     n, e = p.shape
+    if n == 0 or e == 0:
+        raise ValueError(f"probs cannot be empty, got shape {p.shape}")
+    if not np.all(np.isfinite(p)) or np.any(p < 0.0):
+        raise ValueError("probs must be finite and non-negative")
     if num_experts is not None and num_experts != e:
         raise ValueError(f"num_experts={num_experts} does not match probs.shape[1]={e}")
-    counts = _counts(topk_indices, e)
+    idx = _validate_indices(topk_indices)
+    if idx.shape[0] != n:
+        raise ValueError(f"topk_indices has {idx.shape[0]} rows but probs has {n} tokens")
+    counts = _counts(idx, e)
     total = counts.sum()
     if total == 0:
         raise ValueError("no expert assignments found")
@@ -74,6 +104,10 @@ def router_entropy(probs, normalize: bool = False):
     p = np.asarray(probs, dtype=np.float64)
     if p.ndim != 2:
         raise ValueError(f"probs must be 2-D, got shape {p.shape}")
+    if p.shape[0] == 0 or p.shape[1] == 0:
+        raise ValueError(f"probs cannot be empty, got shape {p.shape}")
+    if not np.all(np.isfinite(p)) or np.any(p < 0.0):
+        raise ValueError("probs must be finite and non-negative")
     safe = np.where(p > 0, p, 1.0)
     ent = -np.sum(np.where(p > 0, p * np.log(safe), 0.0), axis=1)
     mean_ent = float(ent.mean())
@@ -88,6 +122,10 @@ def router_confidence(probs) -> float:
     p = np.asarray(probs, dtype=np.float64)
     if p.ndim != 2:
         raise ValueError(f"probs must be 2-D, got shape {p.shape}")
+    if p.shape[0] == 0 or p.shape[1] == 0:
+        raise ValueError(f"probs cannot be empty, got shape {p.shape}")
+    if not np.all(np.isfinite(p)) or np.any(p < 0.0):
+        raise ValueError("probs must be finite and non-negative")
     return float(p.max(axis=1).mean())
 
 

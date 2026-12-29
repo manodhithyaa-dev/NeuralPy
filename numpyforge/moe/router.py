@@ -53,9 +53,9 @@ class Router(Module):
 
     def compute_logits(self, x):
         arr = np.asarray(x)
-        if arr.shape[-1] != self.input_dim:
+        if arr.ndim == 0 or arr.shape[-1] != self.input_dim:
             raise ValueError(
-                f"Router expected last dimension {self.input_dim}, got input shape {arr.shape}"
+                f"Router expected input with last dimension {self.input_dim}, got shape {arr.shape}"
             )
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
