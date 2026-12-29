@@ -1,130 +1,262 @@
 # Release Guide
 
-This checklist describes how to cut a NeuralPy release. It is written against
-the repository at version `1.0.0` and deliberately avoids naming a specific
-package registry or any credentials — adapt the upload step to whatever index
-you publish to.
+This checklist describes how to cut a NeuralPy release using PyPI Trusted
+Publishing through GitHub Actions OIDC. No long-lived PyPI API tokens or
+passwords are used or stored in the repository.
 
 Companion documents: [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md),
-[CHANGELOG](../CHANGELOG.md), [ROADMAP](../ROADMAP.md) and the
-[README](../README.md).
+[CHANGELOG](../CHANGELOG.md), [ROADMAP](../ROADMAP.md), the
+[README](../README.md), and the
+[PyPI release readiness report](../audit/PYPI_RELEASE_READINESS_REPORT.md).
 
-## 0. Prerequisites
+## 0. Release identity and policy
 
-- A clean checkout of the repository.
-- Confirm the target package index name is available. As of 2026-12-29 the
-  PyPI name `neuralpy` is already used by an unrelated project; do not run
-  `twine upload` under that name without resolving the conflict.
-- A Python environment with the build extras installed:
+| Item | Value |
+| --- | --- |
+| PyPI distribution name | `neuralpy-framework` |
+| Python import name | `neuralpy` |
+| Current version | `1.0.0` |
+| Release tag format | `vMAJOR.MINOR.PATCH` (for example `v1.0.0`) |
+| Release workflow | `.github/workflows/release.yml` |
+| TestPyPI environment | `testpypi` |
+| Production PyPI environment | `pypi` (required reviewer approval) |
 
-  ```bash
-  python -m venv .venv
-  source .venv/bin/activate          # Windows: .venv\Scripts\activate
-  pip install -e ".[dev,build]"
-  ```
+The PyPI name `neuralpy` is already occupied by an unrelated project, so this
+repository uses the distribution name `neuralpy-framework`. The import package
+remains `neuralpy`.
 
-- The version in [`pyproject.toml`](../pyproject.toml) (`version = "1.0.0"`)
-  matches the top entry in the [CHANGELOG](../CHANGELOG.md).
+A release is triggered **only** by pushing a version tag matching
+`vMAJOR.MINOR.PATCH`. Ordinary branch pushes, pull requests and manual
+`workflow_dispatch` runs cannot publish anything. Before building, the workflow
+checks that the tag version, `pyproject.toml` version and
+`neuralpy.__version__` are identical and that the distribution name is
+`neuralpy-framework`.
 
-## 1. Run the test suite
+## 1. One-time GitHub and PyPI configuration (manual)
+
+These settings are account/repository configuration and are intentionally not
+created or changed by repository code.
+
+### 1.1 GitHub environments and approval
+
+In the GitHub repository, open **Settings → Environments** and create:
+
+1. **`testpypi`** — no secrets are required. Optionally add deployment branch
+   and tag rules restricted to tags matching `v*`.
+2. **`pypi`** — add **Required reviewers** (at least your own GitHub account)
+   and enable **Prevent self-review** if you want a second approver. Add
+   deployment branch and tag rules restricted to tags matching `v*`.
+
+The required reviewer on `pypi` is what provides the manual approval gate:
+the `publish-pypi` job waits until a reviewer approves the deployment. Do not
+add `PYPI_API_TOKEN` or any password secret; Trusted Publishing uses OIDC.
+
+### 1.2 PyPI pending Trusted Publisher
+
+Sign in to <https://pypi.org/>, then open
+**Account settings → Publishing** (or
+<https://pypi.org/manage/account/publishing/>) and add a **Pending Trusted
+Publisher** with exactly:
+
+| Field | Value |
+| --- | --- |
+| PyPI Project Name | `neuralpy-framework` |
+| Owner | `manodhithyaa-dev` |
+| Repository name | `NeuralPy` |
+| Workflow name | `release.yml` |
+| Environment name | `pypi` |
+
+The workflow filename is `release.yml` (not the full path), matching
+`.github/workflows/release.yml`.
+
+### 1.3 TestPyPI pending Trusted Publisher
+
+TestPyPI is a separate index with separate account settings. Sign in to
+<https://test.pypi.org/>, open **Account settings → Publishing** (or
+<https://test.pypi.org/manage/account/publishing/>) and add a **Pending
+Trusted Publisher** with:
+
+| Field | Value |
+| --- | --- |
+| PyPI Project Name | `neuralpy-framework` |
+| Owner | `manodhithyaa-dev` |
+| Repository name | `NeuralPy` |
+| Workflow name | `release.yml` |
+| Environment name | `testpypi` |
+
+The two publishers are deliberately separate: TestPyPI uses environment
+`testpypi` and the `https://test.pypi.org/legacy/` repository URL, while
+production PyPI uses environment `pypi` and the default PyPI endpoint. A
+pending publisher becomes a normal publisher after the first successful upload.
+
+### 1.4 Verify configuration before tagging
+
+- Confirm the four pending-publisher fields above on both indices.
+- Confirm the repository has both environments and `pypi` has required
+  reviewers and tag restrictions.
+- Confirm the tag's commit is the reviewed commit and `pyproject.toml` /
+  `neuralpy/__init__.py` both contain `1.0.0`.
+- Confirm no API tokens are stored in repository secrets or files.
+- Confirm the exact commit is on `origin/main` if that is your release policy.
+
+## 2. Release workflow design
+
+`.github/workflows/release.yml` has three jobs:
+
+1. **`build`** (no OIDC permission): validates the tag/version, runs the full
+   pytest suite, runs all examples, builds the sdist and wheel with
+   `python -m build`, runs `python -m twine check dist/*`, smoke-tests the
+   wheel in a clean virtual environment, and uploads the distributions as the
+   `python-package-distributions` workflow artifact.
+2. **`publish-testpypi`** (`environment: testpypi`,
+   `permissions: id-token: write`): downloads the artifact and publishes to
+   TestPyPI with `pypa/gh-action-pypi-publish@release/v1`.
+3. **`publish-pypi`** (`environment: pypi`,
+   `permissions: id-token: write`): waits for the `pypi` environment reviewer,
+   then downloads the same artifact and publishes to production PyPI. It
+   depends on the TestPyPI job succeeding.
+
+Only the two publishing jobs have `id-token: write`; the top level has only
+`contents: read`. Both publish steps explicitly enable PEP 740 build
+attestations (`attestations: true`), which the action generates through
+Trusted Publishing. No passwords, tokens or repository secrets are referenced.
+
+## 3. Local preflight (no publishing)
+
+Run from a clean checkout on the release commit:
 
 ```bash
-python -m pytest tests -q
-```
-
-All tests must pass, including the remediation regression tests in
-`tests/test_remediation_regressions.py` and
-`tests/test_integration_remediation.py`.
-
-## 2. Byte-compile and run the examples
-
-```bash
-python -m compileall -q neuralpy
-python examples/iris_legacy.py
-python examples/regression_mlp.py
-python examples/classification_mlp.py
-python examples/cnn_demo.py
-python examples/autoencoder_vae.py
-python examples/moe_demo.py
-python examples/parallel_training.py
-python examples/pruning_quantization_profiling.py
-```
-
-Every example should run to completion from the repository root.
-
-## 3. Build the distributions
-
-```bash
-rm -rf build dist
+python -m pip install -e ".[dev,build]"
+python -m pytest -q
+for example in examples/*.py; do python "$example"; done
+rm -rf dist build
 python -m build
+python -m twine check dist/*
 ```
 
-This produces:
+Expected artifacts:
 
-- `dist/neuralpy-1.0.0-py3-none-any.whl`
-- `dist/neuralpy-1.0.0.tar.gz`
+- `dist/neuralpy_framework-1.0.0-py3-none-any.whl`
+- `dist/neuralpy_framework-1.0.0.tar.gz`
 
-See [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md) for what each
-artifact contains.
+`dist/` is ignored by Git and must not be committed.
 
-## 4. Inspect the artifacts
+## 4. First TestPyPI release — exact steps
 
-- Confirm the wheel is tagged `py3-none-any` (pure Python) and that it contains
-  `neuralpy/py.typed` and the MIT license in its metadata.
-- Confirm the sdist contains the files listed in
-  [`MANIFEST.in`](../MANIFEST.in) (docs, examples, benchmarks, tests and the
-  `legacy/` compatibility fixtures).
-- Check that neither artifact contains generated caches (`__pycache__`,
-  `.pytest_cache`) or the local virtual environment.
-
-## 5. Install and verify in a clean environment
-
-Create a fresh virtual environment **outside** the repository so the installed
-package is exercised rather than the source tree:
+Do not run these commands until the manual configuration in section 1 is in
+place and the release commit is reviewed. They create and push the first
+release tag; the tag push is the only trigger for the workflow.
 
 ```bash
-python -m venv /tmp/nf-release-venv
-/tmp/nf-release-venv/bin/pip install dist/neuralpy-1.0.0-py3-none-any.whl
-/tmp/nf-release-venv/bin/python -c "import neuralpy as nf; print(nf.__version__)"
-```
+# 1. Confirm the exact release commit and version.
+git status --short
+git log -1 --oneline
+grep '^version = ' pyproject.toml
+grep '^__version__' neuralpy/__init__.py
 
-Expected output: `1.0.0`. Then run a short smoke test (build an `MLP`, fit it,
-predict and evaluate) from a directory that is not the repository root to prove
-the package resolves from `site-packages`.
-
-## 6. Verify the source distribution
-
-```bash
-tar -tzf dist/neuralpy-1.0.0.tar.gz | head
-```
-
-Optionally extract it into a temporary directory, install it and run the test
-suite from the extracted tree to confirm the sdist is self-contained.
-
-## 7. Tag the release
-
-```bash
+# 2. Create the annotated version tag and push it.
 git tag -a v1.0.0 -m "NeuralPy 1.0.0"
 git push origin v1.0.0
+
+# 3. Watch the Release workflow (build -> TestPyPI -> production approval gate).
+gh run list --workflow release.yml --limit 5
+gh run watch
 ```
 
-Use the same version string as `pyproject.toml` and the CHANGELOG.
+Pushing `v1.0.0` runs the build job and then publishes the artifacts to
+TestPyPI automatically. The production job remains waiting for approval in the
+`pypi` environment; **do not approve it yet**. Validate TestPyPI first.
 
-## 8. Upload
+Install the uploaded package from TestPyPI in a clean virtual environment
+outside the repository (NumPy is resolved from production PyPI via
+`--extra-index-url`):
 
-Upload the wheel and sdist to your chosen index using your normal tooling
-(for example `twine upload dist/*`). Supply credentials from your own secure
-store — never commit them to the repository. If the project is not published to
-a public index, distribute the built artifacts directly.
+```bash
+python -m venv /tmp/neuralpy-testpypi-venv
+/tmp/neuralpy-testpypi-venv/bin/python -m pip install --upgrade pip
+/tmp/neuralpy-testpypi-venv/bin/python -m pip install \
+  --index-url https://test.pypi.org/simple/ \
+  --extra-index-url https://pypi.org/simple/ \
+  neuralpy-framework==1.0.0
 
-## 9. Post-release
+cd /tmp
+/tmp/neuralpy-testpypi-venv/bin/python - <<'PY'
+import importlib.metadata as metadata
+import numpy as np
+import neuralpy
+from neuralpy import MLP
 
-- Update the CHANGELOG entry from "unreleased" to the release date.
-- Confirm the [ROADMAP](../ROADMAP.md) reflects what shipped and what is next.
-- Announce the release wherever the project is discussed.
+assert metadata.version("neuralpy-framework") == "1.0.0"
+assert neuralpy.__version__ == "1.0.0"
+assert "site-packages" in neuralpy.__file__
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(64, 4))
+y = (X[:, 0] + X[:, 1] > 0).astype(int)
+model = MLP(input_dim=4, output_dim=2, hidden_dims=(8,), loss="cross_entropy", optimizer="adam", lr=0.01, seed=0)
+model.fit(X[:48], y[:48], epochs=3, batch_size=8, verbose=0, seed=0)
+assert model.predict(X[48:]).shape == (16, 2)
+print("TestPyPI validation OK:", neuralpy.__version__, neuralpy.__file__)
+PY
+```
+
+The TestPyPI project page is
+<https://test.pypi.org/project/neuralpy-framework/>. If validation fails, do
+not approve the production deployment; fix the issue and use a new version
+(never overwrite an already uploaded version on the index).
+
+## 5. Production PyPI release — exact steps
+
+After the TestPyPI installation and smoke test above pass, approve the pending
+production deployment for the same workflow run. Open the run in GitHub
+Actions and approve the `pypi` environment under **Review deployments**:
+
+```bash
+gh run list --workflow release.yml --limit 5
+gh run view "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')" --web
+```
+
+Then in the browser, select the `pypi` environment → **Approve and deploy**.
+The `publish-pypi` job publishes the already-built, TestPyPI-validated
+artifact to <https://pypi.org/project/neuralpy-framework/> with Trusted
+Publishing and PEP 740 attestations. No `twine upload` command and no API token
+are used.
+
+If you are starting from a commit whose tag has not yet been pushed, the exact
+tag commands are the same as section 4:
+
+```bash
+git status --short
+git log -1 --oneline
+git tag -a v1.0.0 -m "NeuralPy 1.0.0"
+git push origin v1.0.0
+gh run watch
+```
+
+Then verify the production installation in another clean environment:
+
+```bash
+python -m venv /tmp/neuralpy-pypi-venv
+/tmp/neuralpy-pypi-venv/bin/python -m pip install --upgrade pip
+/tmp/neuralpy-pypi-venv/bin/python -m pip install neuralpy-framework==1.0.0
+cd /tmp
+/tmp/neuralpy-pypi-venv/bin/python -c "import importlib.metadata as m, neuralpy; print(m.version('neuralpy-framework'), neuralpy.__version__, neuralpy.__file__)"
+```
+
+Expected: `1.0.0 1.0.0` and an import path under `site-packages`.
+
+## 6. Post-release
+
+- Update the [CHANGELOG](../CHANGELOG.md) entry from unreleased to the release
+  date.
+- Confirm the [ROADMAP](../ROADMAP.md) reflects what shipped.
+- Announce the release where appropriate.
+- Never reuse or overwrite a published version; publish fixes as a new patch
+  release.
 
 ## Rollback
 
-If a release is broken, delete the tag, remove the uploaded artifacts where the
-index allows it, fix the issue on a branch, and repeat from step 1 with a new
-version number. Do not silently overwrite a published version.
+PyPI does not allow replacing an uploaded version. If a release is broken,
+**yank** the affected files on PyPI (or TestPyPI), fix the issue on a new
+commit, bump the version, and repeat the release process with a new tag. Do not
+force-push or delete history.

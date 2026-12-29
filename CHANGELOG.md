@@ -22,9 +22,25 @@ remediation session, together with the regression tests that lock the fixes in.
 
 ### Changed
 
+- **PyPI release preparation for `neuralpy-framework` (import `neuralpy`).**
+  - The distribution name is `neuralpy-framework` because `neuralpy` is already
+    occupied on PyPI by an unrelated project; the Python import package remains
+    `neuralpy`.
+  - CI runs the test suite and examples on Python 3.9–3.14, pinning Python 3.9
+    to `ubuntu-22.04` and keeping 3.10–3.14 on `ubuntu-latest`.
+  - Packaging metadata adds `twine` to the `build` extra and `tomli` for
+    Python < 3.11 in the `dev` extra; the sdist is minimal (package sources,
+    README, LICENSE, pyproject, `py.typed`) and excludes development-only files.
+  - Added `.github/workflows/release.yml` using PyPI Trusted Publishing (OIDC),
+    a separate build job, TestPyPI and production publisher jobs, protected
+    `pypi` environment approval, tag/semver validation, artifact transfer, and
+    PEP 740 attestations. No API tokens are used.
+
 - **Project renamed from NumPyForge to NeuralPy.**
-  - Distribution and import package renamed from `numpyforge` to `neuralpy`;
-    all public imports, examples, docs and tooling now use `neuralpy`.
+  - Import package renamed from `numpyforge` to `neuralpy`; the PyPI
+    distribution name is `neuralpy-framework` (the plain `neuralpy` name is
+    occupied). All public imports, examples, docs and tooling now use
+    `neuralpy`.
   - Public API surface (249 exports), signatures, numerical behaviour and
     features are preserved.
   - New model archives store metadata `"format": "neuralpy"`; older archives

@@ -52,12 +52,14 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
 
 ## Environment
 
-* **Only Python 3.14.4 was tested** in this environment. The declared
-  `requires-python = ">=3.9"` is syntax-checkable but not runtime-verified on
-  3.9–3.13 here (see [COMPATIBILITY.md](COMPATIBILITY.md)).
-* **Only NumPy 2.5.5 was tested**; the declared dependency is `numpy>=1.24`.
-* **Wheel/sdist build was not run** in this environment (the `build` extra is
-  not installed and no network installs were performed).
+* **Python 3.9–3.14 was runtime-tested** with the full 792-test suite and all
+  8 examples across that matrix; see [COMPATIBILITY.md](COMPATIBILITY.md) for
+  exact interpreter and NumPy versions.
+* **NumPy 2.0.2–2.6.0 was exercised** by the matrix. The declared dependency is
+  `numpy>=1.24`; the older `1.24`–`1.99` range was not independently verified.
+* **Wheel/sdist builds and clean installs were verified** (`python -m build`,
+  `twine check`, clean-venv wheel and sdist installs); see
+  [PACKAGING_AND_DISTRIBUTION.md](PACKAGING_AND_DISTRIBUTION.md).
 
 ## Serialization
 

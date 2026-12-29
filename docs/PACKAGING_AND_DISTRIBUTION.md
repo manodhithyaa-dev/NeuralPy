@@ -2,27 +2,33 @@
 
 NeuralPy is packaged with [setuptools](https://setuptools.pypa.io/) using the
 `pyproject.toml` metadata at the repository root. This document explains how to
-build, install and distribute the package. For the release workflow itself, see
-the [release guide](RELEASE_GUIDE.md).
+build, install and inspect the distributions. For the Trusted Publishing
+workflow and release procedure, see the [release guide](RELEASE_GUIDE.md).
 
 ## Package metadata
 
 From [`pyproject.toml`](../pyproject.toml):
 
-- **Name:** `neuralpy`
+- **Distribution name:** `neuralpy-framework`
+- **Import package:** `neuralpy` (the distribution and import names differ)
 - **Version:** `1.0.0`
 - **Runtime dependency:** `numpy>=1.24` (the only one)
 - **Python:** `>=3.9`
 - **License:** MIT, declared as `license = "MIT"` with
   `license-files = ["LICENSE"]`
 - **Build backend:** `setuptools.build_meta`, requiring `setuptools>=77.0`
+- **Project URLs:** <https://github.com/manodhithyaa-dev/NeuralPy>
+
+The distribution is named `neuralpy-framework` because the PyPI name
+`neuralpy` is occupied by an unrelated project. The Python import name remains
+`neuralpy`; users always write `import neuralpy`.
 
 Optional extras:
 
 | Extra | Installs | Purpose |
 | --- | --- | --- |
-| `dev` | `pytest>=7.0` | Run the test suite. |
-| `build` | `build`, `wheel`, `setuptools>=77.0` | Build wheels and sdists. |
+| `dev` | `pytest>=7.0` (`tomli>=2.0` on Python < 3.11) | Run the test suite. |
+| `build` | `build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0` | Build and check wheels and sdists. |
 
 Package data includes the PEP 561 marker:
 
@@ -32,6 +38,18 @@ neuralpy = ["py.typed"]
 ```
 
 ## Installing
+
+### From PyPI (after the first release)
+
+```bash
+pip install neuralpy-framework
+```
+
+The installed import remains:
+
+```python
+import neuralpy
+```
 
 ### Regular install from the repository
 
@@ -53,7 +71,7 @@ package be imported from any working directory.
 ### Installing a built wheel
 
 ```bash
-pip install dist/neuralpy-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
 ```
 
 ## Building the distributions
@@ -63,12 +81,13 @@ Install the build extra, then build:
 ```bash
 pip install ".[build]"
 python -m build
+python -m twine check dist/*
 ```
 
 This produces two artifacts in `dist/`:
 
-- `dist/neuralpy-1.0.0-py3-none-any.whl` — the wheel.
-- `dist/neuralpy-1.0.0.tar.gz` — the source distribution (sdist).
+- `dist/neuralpy_framework-1.0.0-py3-none-any.whl` — the wheel.
+- `dist/neuralpy_framework-1.0.0.tar.gz` — the source distribution (sdist).
 
 An alternative that does not require the `build` package:
 
@@ -84,57 +103,67 @@ not tied to a CPython ABI or platform. It contains:
 - the `neuralpy/` package (all sub-packages),
 - `neuralpy/py.typed`, the PEP 561 typing marker,
 - the MIT `LICENSE` in the `.dist-info` metadata directory,
-- project metadata (name, version, dependencies, classifiers).
+- project metadata (name `neuralpy-framework`, version, dependencies,
+  classifiers and long description from `README.md`).
 
-It does **not** contain `tests/`, `docs/`, `examples/`, `benchmarks/` or the
-`legacy/` compatibility fixtures.
+It does **not** contain `tests/`, `docs/`, `audit/`, `examples/`, `benchmarks/`
+or the `legacy/` compatibility files.
 
 ## What the sdist contains
 
-The source distribution is made self-contained for contributors by
+The source distribution is intentionally minimal and is defined by
 [`MANIFEST.in`](../MANIFEST.in):
 
 ```text
-# Files shipped in the source distribution (sdist) in addition to the package.
+# Minimal source distribution: package sources, metadata, README and LICENSE.
 include LICENSE
 include README.md
-include DEVELOPMENT_STATUS.md
 include pyproject.toml
-include legacy/neural_network.py
-include legacy/main.py
-include legacy/iris_model.npz
-include legacy/iris_preprocessing.npz
+include neuralpy/py.typed
 
-recursive-include docs *.md
-recursive-include examples *.py
-recursive-include benchmarks *.py *.json
-recursive-include tests *.py
+# Development-only directories are kept in the repository, not the sdist.
+prune .github
+prune .venv
+prune audit
+prune benchmarks
+prune docs
+prune examples
+prune legacy
+prune tests
+
+global-exclude __pycache__ *.py[cod] .pytest_cache/*
 ```
 
-In short, the sdist ships the package plus the license, README, development
-status, packaging metadata, the untouched `legacy/` compatibility files, the
-documentation, the runnable examples, the benchmark scripts and results, and the
-test suite — so the tests (including the legacy compatibility tests) can be run
-from the extracted tree.
+It ships the `neuralpy/` package sources, `py.typed`, `LICENSE`, `README.md`
+and `pyproject.toml`, so it is sufficient to build and install the package.
+Documentation, tests, examples, benchmarks, audit reports, CI workflows and the
+standalone `legacy/` fixtures stay in the repository and are not bundled.
 
 ## Verifying a build
 
 ```bash
 python -m venv /tmp/nf-verify
-/tmp/nf-verify/bin/pip install dist/neuralpy-1.0.0-py3-none-any.whl
-/tmp/nf-verify/bin/python -c "import neuralpy as nf; print(nf.__version__)"
+/tmp/nf-verify/bin/python -m pip install --upgrade pip
+/tmp/nf-verify/bin/python -m pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
+cd /tmp
+/tmp/nf-verify/bin/python -c "import importlib.metadata as m, neuralpy; print(m.version('neuralpy-framework'), neuralpy.__version__, neuralpy.__file__)"
 ```
 
-Expected output: `1.0.0`. Run the smoke test from outside the repository so the
-import resolves to `site-packages` rather than the source tree.
+Expected output includes `1.0.0 1.0.0` and a path under `site-packages`. Run
+the check from outside the repository so the import resolves to the installed
+package rather than the source tree. Repeat with
+`dist/neuralpy_framework-1.0.0.tar.gz` to verify the source distribution.
 
 ## Distribution notes
 
 - NumPy is the only runtime dependency; installing NeuralPy pulls in NumPy
   alone. PyTorch/TensorFlow are never required.
-- The `legacy/` directory is not part of the installed wheel. It is included in
-  the sdist so the legacy compatibility tests pass there; use a repository
-  checkout or the extracted sdist to run `legacy/main.py`.
+- The `legacy/` directory is not part of the installed wheel or the sdist. Use
+  a repository checkout to run `legacy/main.py` or explore the original
+  implementation and Iris fixtures.
 - Generated `build/`, `dist/`, `neuralpy.egg-info/` and cache directories are
   ignored by `.gitignore` and recreated by `python -m build`.
 - The [LICENSE](../LICENSE) is MIT; do not alter it when redistributing.
+- Publishing uses PyPI Trusted Publishing through the tag-triggered workflow in
+  [`.github/workflows/release.yml`](../.github/workflows/release.yml); no API
+  tokens are stored in the repository. See the [release guide](RELEASE_GUIDE.md).

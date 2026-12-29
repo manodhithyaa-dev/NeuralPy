@@ -14,8 +14,9 @@ anywhere in the library. An optional benchmark script compares against
 PyTorch and simply skips if PyTorch is not installed.
 
 - **Version:** 1.0.0
-- **Python:** >= 3.9 (tested with 3.14.4)
-- **NumPy:** >= 1.24 (tested with 2.5.5)
+- **Distribution:** `neuralpy-framework` (import name: `neuralpy`)
+- **Python:** >= 3.9 (tested on 3.9–3.14)
+- **NumPy:** >= 1.24 (tested with 2.0.2–2.6.0)
 - **License:** MIT
 
 > **Design honesty:** NeuralPy does not hide what it is. There is no
@@ -101,12 +102,25 @@ can then be imported from any working directory.
 pip install .
 ```
 
+### From PyPI (after the first release)
+
+```bash
+pip install neuralpy-framework
+```
+
+The PyPI distribution name is `neuralpy-framework` because `neuralpy` on PyPI
+is an unrelated project. The Python import name is always `neuralpy`:
+
+```python
+import neuralpy
+```
+
 ### Optional extras
 
 | Extra | Installs | Purpose |
 | --- | --- | --- |
-| `dev` | `pytest>=7.0` | Run the test-suite. |
-| `build` | `build`, `wheel`, `setuptools>=77` | Build wheels and source distributions. |
+| `dev` | `pytest>=7.0` (`tomli>=2.0` on Python < 3.11) | Run the test-suite. |
+| `build` | `build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77` | Build and check wheels and source distributions. |
 
 ```bash
 pip install ".[dev,build]"
@@ -116,8 +130,9 @@ pip install ".[dev,build]"
 
 ```bash
 python -m build
-# -> dist/neuralpy-1.0.0-py3-none-any.whl
-# -> dist/neuralpy-1.0.0.tar.gz
+python -m twine check dist/*
+# -> dist/neuralpy_framework-1.0.0-py3-none-any.whl
+# -> dist/neuralpy_framework-1.0.0.tar.gz
 ```
 
 Alternative without the `build` package:
@@ -130,7 +145,7 @@ The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`
 plus the license in its metadata. Install the wheel with:
 
 ```bash
-pip install dist/neuralpy-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
 ```
 
 ### Verify the installation
@@ -149,9 +164,10 @@ print(nf.__version__)   # 1.0.0
 If you use the repository's pre-existing virtual environment, replace
 `python`/`pip` with `.venv/bin/python` and `.venv/bin/pip`.
 
-> The package declares Python 3.9–3.14 support; the test-suite, examples and
-> benchmarks in this repository were executed with Python 3.14.4 and NumPy
-> 2.5.5.
+> The package supports Python 3.9–3.14; the test-suite and examples are
+> verified across that matrix in CI and locally via Python 3.9–3.14
+> containers. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the exact
+> tested versions.
 
 ---
 
@@ -1291,7 +1307,8 @@ the sub-packages; each sub-package also defines its own `__all__`.
 .venv/bin/python -m pytest tests -q          # or: python -m pytest tests -q
 ```
 
-Current result: **787 passed in ~6 s** (Python 3.14.4, NumPy 2.5.5).
+Current result: **792 passed in ~6 s** (Python 3.14.4, NumPy 2.5.5; CI and
+local containers also run the full suite on Python 3.9–3.14).
 The suite covers core modules and serialization, every layer (including
 numerical gradient checks), losses/optimizers, training callbacks and
 checkpoint resume, all architectures, the MoE engine, data utilities,
@@ -1302,7 +1319,8 @@ audit/remediation regression and integration suites.
 Test files: `test_core.py`, `test_layers.py`, `test_losses_optimizers.py`,
 `test_training.py`, `test_architectures.py`, `test_moe.py`, `test_data.py`,
 `test_parallel.py`, `test_utils.py`, `test_profiling.py`,
-`test_packaging.py`, `test_audit_regressions.py`,
+`test_packaging.py`, `test_rebranding.py` (5 rename and legacy-format
+compatibility checks), `test_audit_regressions.py`,
 `test_remediation_regressions.py` (47 tests for the nine remediation fixes)
 and `test_integration_remediation.py` (20 cross-component, concurrency and
 process-pool robustness tests).
@@ -1426,16 +1444,16 @@ These boundaries are intentional and documented rather than hidden:
 11. **Per-layer profiling requires a top-level `layers` `ModuleList`**
     (`Sequential`, `MLP`, CNN classifiers). Other architectures return an
     error entry in `Profiler.report(..., include_layers=True)`.
-12. **Python 3.9–3.14 is declared, but only Python 3.14.4 was executed here.**
-    Older versions are syntax-checked against Python 3.9 grammar but not run
-    in CI.
+12. **Python 3.9–3.14 is verified.** The full suite and examples pass across
+    that matrix (NumPy 2.0.2–2.6.0); the declared `numpy>=1.24` lower bound was
+    not independently tested below 2.0.2.
 13. **Legacy main script (`legacy/main.py`)** still requires the HuggingFace
     `datasets` package and network access for Iris.
     `legacy/iris_preprocessing.npz` stores only `mean`, `std` and
     `class_names`; raw Iris data is not shipped. Running `legacy/main.py`
     writes checkpoints into the current working directory (unchanged original
     behaviour). The `legacy/` directory itself is not part of the installed
-    wheel; use a repository checkout or the source distribution.
+    wheel or the minimal sdist; use a repository checkout.
 14. **Benchmark scope.** Results are from one machine with unpinned BLAS
     threads, and no PyTorch comparison numbers are available (PyTorch not
     installed).

@@ -19,19 +19,29 @@ version and is recorded in the [CHANGELOG](CHANGELOG.md).
 - **Verified changes.** New behaviour ships with numerical gradient checks,
   regression tests and, where relevant, benchmarks.
 
+## Completed for the 1.0.0 release preparation
+
+- **Cross-version CI matrix.** `.github/workflows/ci.yml` runs byte-compilation,
+  the full 792-test suite and all 8 examples on Python 3.9–3.14. Python 3.9 is
+  pinned to `ubuntu-22.04` (which provides a compatible Python 3.9 toolchain),
+  while 3.10–3.14 run on `ubuntu-latest`.
+- **Packaging checks in CI and locally.** The package builds as distribution
+  `neuralpy-framework` (import `neuralpy`), passes `twine check`, and is
+  installed from both wheel and minimal sdist in clean environments.
+- **Trusted Publishing workflow.** `.github/workflows/release.yml` triggers
+  only on `vMAJOR.MINOR.PATCH` tags, builds in a separate job, publishes to
+  TestPyPI, and requires manual approval for the protected `pypi` environment.
+  See [`docs/PACKAGING_AND_DISTRIBUTION.md`](docs/PACKAGING_AND_DISTRIBUTION.md)
+  and [`docs/RELEASE_GUIDE.md`](docs/RELEASE_GUIDE.md).
+
 ## Near-term
 
-- **Broader Python-version CI.** The package declares Python 3.9–3.14 and
-  syntax-checks under 3.9 grammar, but only Python 3.14.4 was executed in the
-  reference environment. Add a CI matrix that runs the suite on each declared
-  version.
 - **Larger end-to-end validation.** Train on real datasets (for example an
   MNIST-like set, or Iris via `legacy/main.py` when network access is
   available) and publish accuracy/loss curves beyond the current smoke tests.
-- **Packaging checks in CI.** Run `python -m build`, install the wheel in a
-  clean environment and import the package as part of continuous integration.
-  See [`docs/PACKAGING_AND_DISTRIBUTION.md`](docs/PACKAGING_AND_DISTRIBUTION.md)
-  and [`docs/RELEASE_GUIDE.md`](docs/RELEASE_GUIDE.md).
+- **Broader dependency testing.** The test matrix exercised NumPy 2.0.2–2.6.0;
+  the declared lower bound `numpy>=1.24` can be covered with additional
+  compatibility jobs.
 
 ## Medium-term
 

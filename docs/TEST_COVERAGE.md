@@ -7,12 +7,14 @@ files under `audit/evidence/`.
 
 ## The suite
 
-* Tests live in `tests/` (15 files: 14 test modules plus `conftest.py`).
+* Tests live in `tests/` (16 files: 15 test modules plus `conftest.py`).
 * Baseline before the audit's regression additions: **487 passed**; after the
   audit's regression tests were added: **720 passed**
   (`audit/BUG_AUDIT_REPORT.md`). The current working tree runs
-  **787 passed** (`python -m pytest -q`, Python 3.14.4 / NumPy 2.5.5),
-  reflecting the remediation regression and integration suites.
+  **792 passed** (`python -m pytest -q`, Python 3.14.4 / NumPy 2.5.5),
+  reflecting the remediation regression/integration suites and five
+  rebranding/legacy-format checks in `tests/test_rebranding.py`. The same 792
+  tests pass on Python 3.9–3.14 in the verification matrix.
 * `pytest` configuration: `testpaths = ["tests"]`,
   `filterwarnings = ["error::DeprecationWarning"]` (`pyproject.toml`).
 
@@ -67,10 +69,14 @@ From `audit/TEST_COVERAGE_GAPS.md`:
   non-contiguous / Fortran-order inputs, `float32` promotion, extreme logits
   (`±1e6`), NaN propagation, integer inputs to `Dense`/`MLP`.
 
-## Environment gaps
+## Environment verification and remaining gaps
 
-* Python 3.9–3.13 runtime behaviour was not verified (only 3.14.4 available).
-* The wheel/sdist build was not run in this environment.
+* Python 3.9–3.14 runtime behaviour is verified: all 792 tests and all 8
+  examples passed across the matrix (NumPy 2.0.2–2.6.0).
+* The wheel and minimal sdist were built, passed `twine check`, and installed
+  successfully in clean virtual environments.
+* The declared lower NumPy bound `numpy>=1.24` was not independently exercised
+  (the oldest version resolved in the matrix was 2.0.2 on Python 3.9).
 
 ## See also
 

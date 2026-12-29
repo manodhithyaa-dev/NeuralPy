@@ -13,9 +13,8 @@ For the full reference, see [README.md](README.md) and
 
 ## 1. Requirements
 
-- Python **>= 3.9** (the package declares 3.9–3.14; this repository's test-suite
-  was executed with **Python 3.14.4** and **NumPy 2.5.5** — see
-  [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)).
+- Python **>= 3.9** (the package supports 3.9–3.14 and is tested across that
+  matrix; see [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)).
 - NumPy **>= 1.24**.
 
 No other runtime dependency is required. `pytest` is optional (dev extra) and
@@ -42,11 +41,20 @@ you can use it directly:
 # 1.0.0
 ```
 
+### From PyPI (after the first release)
+
+```bash
+pip install neuralpy-framework
+```
+
+The distribution name is `neuralpy-framework`; the import name remains
+`neuralpy`.
+
 ### From a local build
 
 ```bash
 python -m build
-pip install dist/neuralpy-1.0.0-py3-none-any.whl
+pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
 ```
 
 The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT

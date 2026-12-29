@@ -48,13 +48,15 @@ be easy to follow, numerically verified, and covered by tests.
 ```bash
 # from the repository root; the project virtualenv already exists at .venv
 .venv/bin/python -m pip install -e ".[dev]"   # editable install + pytest
-.venv/bin/python -m pytest -q                  # reference run: 787 passed
+.venv/bin/python -m pytest -q                  # reference run: 792 passed
 ```
 
 The recorded reference environment is Python 3.14.4, NumPy 2.5.5 and pytest
 9.2.0. `pyproject.toml` declares Python `>=3.9`; keep new syntax
 Python-3.9-compatible and start modules with `from __future__ import
-annotations` as the rest of the package does.
+annotations` as the rest of the package does. CI runs the full suite and
+examples on Python 3.9–3.14; see
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the current verified matrix.
 
 ## Tooling reality (be honest)
 

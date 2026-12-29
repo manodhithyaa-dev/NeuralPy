@@ -5,13 +5,15 @@ reference run in this checkout is:
 
 ```bash
 .venv/bin/python -m pytest -q
-# 787 passed in ~6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
+# 792 passed in ~6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
 ```
 
 `pyproject.toml` sets `testpaths = ["tests"]`, `addopts = "-ra"` and
 `filterwarnings = ["error::DeprecationWarning"]`. Deprecation warnings are
 errors, so tests must avoid deprecated NumPy APIs. There is no configured
-coverage tool, linter, type checker or CI pipeline in this repository.
+coverage tool, linter or type checker in this repository; GitHub Actions CI
+(`.github/workflows/ci.yml`) runs compileall, the full test suite and all
+examples on Python 3.9–3.14, then builds and installs the wheel and sdist.
 
 ## Test files
 
@@ -36,12 +38,13 @@ work without an editable install) and provides:
 | `test_parallel.py` | `shard_indices`, sequential/thread/multiprocessing backends, `DataParallelRunner`, `InferenceParallel`. |
 | `test_profiling.py` | `time_function`, benchmark helpers and state restoration, memory accounting (`parameter_memory`, `gradient_memory`, `optimizer_state_memory`, `estimate_training_memory`, `MemoryTracker`), `Profiler` and layer profiles. |
 | `test_utils.py` | Validation helpers, random/logging, initialization, operations, gradient-check helpers (including integer inputs and failure reporting), pruning, quantization. |
-| `test_packaging.py` | Public API/subpackage `__all__`, version and `py.typed`, registries, `pyproject.toml` metadata, required docs, examples/benchmark syntax, untouched legacy fixtures and Iris parity. |
+| `test_packaging.py` | Public API/subpackage `__all__`, version and `py.typed`, registries, `pyproject.toml` metadata (distribution `neuralpy-framework`, import package `neuralpy`), required docs, examples/benchmark syntax, untouched legacy fixtures and Iris parity. |
+| `test_rebranding.py` | NumPyForge-to-NeuralPy namespace/logger/thread-name behavior, new model/checkpoint metadata formats, historical `numpyforge` archive/checkpoint loading, and invalid-format rejection. |
 | `test_audit_regressions.py` | Independent audit contract tests grouped in `TestAudit*` classes (for example optimizer/checkpoint atomicity, shared-parameter handling, pooling, MoE validation, pruning atomicity). |
 | `test_remediation_regressions.py` | Focused tests for nine remediation defects (`BUG-001` … `BUG-009`), including RNG isolation, serialization, gradient-check ReLU kinks and summary counts. |
 | `test_integration_remediation.py` | Cross-component and robustness tests: MoE+dropout+seed reproducibility, validation frequency+callbacks, serialization, concurrency/thread safety, process-pool behavior, numerical edge cases. |
 
-The three regression/integration modules are part of the 787-test total and
+The three regression/integration modules are part of the 792-test total and
 should be run when touching core behavior, RNG, serialization, optimizers or
 parallel paths.
 

@@ -2,20 +2,34 @@
 
 This document records the supported and verified environments, packaging
 details and serialization/API compatibility of NeuralPy 1.0.0. It is grounded
-in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
+in `pyproject.toml`, `neuralpy/core/serialization.py`, and the release
+verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 
-## Python
+## Python and NumPy
 
 * `requires-python = ">=3.9"` (`pyproject.toml`).
 * Classifiers declare support for Python 3.9 through 3.14.
-* **Only Python 3.14.4 was verified at runtime** in this environment. Runtime
-  behaviour on 3.9–3.13 is syntax-checkable but was not independently executed
-  here (recorded as an audit gap in `audit/TEST_COVERAGE_GAPS.md`).
+* The full 792-test suite and all 8 examples were executed successfully on:
 
-## NumPy
+| Python | NumPy | Result |
+| --- | --- | --- |
+| 3.9.25 | 2.0.2 | 792 passed; 8/8 examples passed |
+| 3.10.22 | 2.2.6 | 792 passed; 8/8 examples passed |
+| 3.11.18 | 2.4.6 | 792 passed; 8/8 examples passed |
+| 3.12.16 | 2.6.0 | 792 passed; 8/8 examples passed |
+| 3.13.18 | 2.6.0 | 792 passed; 8/8 examples passed |
+| 3.14.11 | 2.6.0 | 792 passed; 8/8 examples passed |
+| 3.14.4 (local `.venv`) | 2.5.5 | 792 passed; 8/8 examples passed |
 
-* Runtime dependency: `numpy>=1.24` — the only runtime dependency.
-* Tested with NumPy 2.5.5.
+The Docker matrix runs used `pip install -e ".[dev,build]"` with normal
+dependency resolution. CI (`.github/workflows/ci.yml`) runs the same test
+matrix and examples, with Python 3.9 pinned to `ubuntu-22.04` and Python
+3.10–3.14 on `ubuntu-latest`.
+
+* Runtime dependency: `numpy>=1.24` — the only required runtime dependency.
+* NumPy versions observed in the verification matrix ranged from 2.0.2
+  (oldest Python 3.9-resolvable release used) to 2.6.0. The declared lower
+  bound `1.24` was not independently executed in this environment.
 * NeuralPy does not use NumPy's legacy global random state; it uses
   `numpy.random.Generator` and `numpy.random.SeedSequence`.
 
@@ -23,16 +37,19 @@ in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
 
 * **Pure Python, no compiled extensions.** The built wheel is
   platform-independent (`py3-none-any`).
-* Build backend: `setuptools>=77.0`; packages matched by `neuralpy*`;
-  `py.typed` is included (PEP 561 marker).
-* Distribution name `neuralpy`, version `1.0.0`, MIT license.
+* Build backend: `setuptools>=77.0`; package discovery matches `neuralpy*`;
+  `neuralpy/py.typed` is included (PEP 561 marker).
+* Distribution name `neuralpy-framework`, import package `neuralpy`, version
+  `1.0.0`, MIT license.
 * Project URLs: <https://github.com/manodhithyaa-dev/NeuralPy>.
-* **PyPI availability (checked 2026-12-29):** the distribution name `neuralpy`
-  is already used on PyPI by an unrelated package (`neuralpy` 1.3.0). This
-  project is not published to PyPI; a different index name or resolving the
-  name conflict is required before publishing.
-* Optional extras: `dev` (`pytest>=7.0`) and `build` (`build>=1.0`, `wheel`,
-  `setuptools>=77.0`).
+* **PyPI availability (checked 2026-12-29 via the official JSON API):**
+  `neuralpy` is occupied by an unrelated package (`neuralpy` 1.3.0, author
+  Jonathan N. Lee). The available names `neuralpy-framework`, `neuralpy-ml` and
+  `neuralpy-engine` all returned HTTP 404 on PyPI and TestPyPI. The approved
+  release distribution name is **`neuralpy-framework`**; nothing has been
+  uploaded yet.
+* Optional extras: `dev` (`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11)
+  and `build` (`build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0`).
 * **Import name:** `neuralpy` (renamed from the pre-release `numpyforge`
   package; no `numpyforge` compatibility package is shipped).
 * Process parallelism uses the `spawn` start method, which is compatible with
@@ -59,6 +76,8 @@ in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
 
 ## API compatibility
 
+* 249 top-level public exports; all signatures and defaults are unchanged from
+  the pre-rebrand API.
 * `NeuralNetwork(layers, loss=..., optimizer=...)` mirrors the legacy API and
   defaults to `Adam` when a loss is given without an optimizer.
 * `Layer.params` / `Layer.grads` expose live dict views so legacy
@@ -71,18 +90,24 @@ in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
 
 * `testpaths = ["tests"]`, `addopts = "-ra"`, and
   `filterwarnings = ["error::DeprecationWarning"]` (`pyproject.toml`).
+* No Ruff, Flake8, mypy, Black or pre-commit configuration exists; the
+  configured static check is `python -m compileall -q neuralpy`.
 
 ## Verification status
 
 | Item | Status |
 | --- | --- |
-| Python 3.14.4 runtime | Verified |
-| Python 3.9–3.13 runtime | Not verified here |
-| NumPy 2.5.5 | Verified |
-| NumPy 1.24–2.4 | Not verified here |
-| `.npz` save/load | Verified |
-| Legacy key mapping | Implemented; static inspection |
-| Wheel/sdist build | Not run here |
+| Python 3.9–3.14 runtime (matrix above) | Verified |
+| NumPy 2.0.2–2.6.0 (matrix above) | Verified |
+| NumPy 1.24–1.99 declared lower bound | Not independently verified |
+| `.npz` save/load and legacy NumPyForge metadata | Verified |
+| Legacy Iris fixture load (`load_model_weights`) | Verified |
+| Wheel build (`neuralpy_framework-1.0.0-py3-none-any.whl`) | Verified |
+| Sdist build (`neuralpy_framework-1.0.0.tar.gz`) | Verified |
+| `twine check` on wheel and sdist | Passed |
+| Clean-venv wheel install and smoke test | Passed |
+| Clean-venv sdist install and smoke test | Passed |
+| TestPyPI / PyPI publication | Not performed; pending manual configuration and approval |
 
 ## See also
 
@@ -90,3 +115,4 @@ in `pyproject.toml`, `neuralpy/core/serialization.py` and the audit reports.
 * [TEST_COVERAGE.md](TEST_COVERAGE.md)
 * [SECURITY.md](../SECURITY.md)
 * [architecture.md](architecture.md)
+* [PYPI_RELEASE_READINESS_REPORT.md](../audit/PYPI_RELEASE_READINESS_REPORT.md)

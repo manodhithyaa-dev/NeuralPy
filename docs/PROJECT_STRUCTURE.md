@@ -18,7 +18,7 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ├── .gitignore                     # virtualenvs, caches, build outputs, checkpoints
 ├── docs/                          # Markdown guides (including this file)
 ├── neuralpy/                      # installable Python package
-├── tests/                         # pytest suite (787 tests at v1.0.0)
+├── tests/                         # pytest suite (792 tests at v1.0.0)
 ├── examples/                      # runnable example scripts
 ├── benchmarks/                    # benchmark scripts and recorded JSON results
 ├── legacy/                        # untouched original implementation + Iris fixtures
@@ -27,8 +27,10 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 
 `setuptools.build_meta` (`setuptools>=77.0`) is the build backend and finds
 packages matching `neuralpy*`. `neuralpy/py.typed` ships as package data.
-The only runtime dependency is `numpy>=1.24`; extras are `dev` (`pytest>=7.0`)
-and `build` (`build>=1.0`, `wheel`, `setuptools>=77.0`).
+The distribution name is `neuralpy-framework` and the import package is
+`neuralpy`. The only runtime dependency is `numpy>=1.24`; extras are `dev`
+(`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11) and `build` (`build>=1.0`,
+`twine>=5.0`, `wheel`, `setuptools>=77.0`).
 
 ## `neuralpy/` package tree
 

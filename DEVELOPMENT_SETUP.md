@@ -14,9 +14,10 @@ version below is grounded in `pyproject.toml`, `MANIFEST.in`, the prepared
 | NeuralPy | 1.0.0, installed editable from this checkout |
 
 `pyproject.toml` declares `requires-python = ">=3.9"`, classifiers for Python
-3.9–3.14, and the single runtime dependency `numpy>=1.24`. Only Python 3.14.4
-was executed for the recorded run; there is no CI configuration in the
-repository (no `.github/` workflows).
+3.9–3.14, and the single runtime dependency `numpy>=1.24`. CI in
+`.github/workflows/ci.yml` runs the suite and examples on Python 3.9–3.14.
+Python 3.9 is pinned to `ubuntu-22.04` because Ubuntu 26.04 no longer provides
+Python 3.9 through `setup-python`; Python 3.10–3.14 use `ubuntu-latest`.
 
 ## Using the existing `.venv`
 
@@ -26,10 +27,10 @@ From the repository root:
 .venv/bin/python --version
 .venv/bin/python -c "import numpy, pytest, neuralpy; print(numpy.__version__, pytest.__version__, neuralpy.__version__)"
 .venv/bin/python -m pip show neuralpy     # editable project location
-.venv/bin/python -m pytest -q               # 787 passed in ~6 s
+.venv/bin/python -m pytest -q               # 792 passed in ~6 s
 ```
 
-The documented reference result is **787 passed** (about 6 seconds on the
+The documented reference result is **792 passed** (about 6 seconds on the
 development machine). Because the package is installed editable, source edits
 take effect immediately without reinstalling.
 
@@ -41,9 +42,10 @@ take effect immediately without reinstalling.
 
 `pyproject.toml` defines two optional extras:
 
-- `dev`: `pytest>=7.0` — required to run the tests.
-- `build`: `build>=1.0`, `wheel`, `setuptools>=77.0` — to build wheels and
-  source distributions.
+- `dev`: `pytest>=7.0` and `tomli>=2.0` on Python < 3.11 — required to run the
+  tests.
+- `build`: `build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0` — to build
+  and validate wheels and source distributions.
 
 Plain `pip install .` installs only the runtime package (NumPy). `pip install
 -e .` omits pytest; use `".[dev]"` for development. There is no
@@ -86,8 +88,9 @@ Build configuration: backend `setuptools.build_meta` (`setuptools>=77.0`);
 There is **no** Ruff, Flake8, mypy, Black, isort or pre-commit configuration in
 `pyproject.toml` or elsewhere in this checkout. (`.gitignore` merely lists
 `.ruff_cache/` and `.mypy_cache/` in case you use those tools locally.) Do not
-present them as enforced or required. For a quick syntax check before running
-tests you may use:
+present them as enforced or required. CI runs byte-compilation, the full test
+suite, examples, package builds and `twine check`; type checking and linting
+are not configured. For a quick syntax check before running tests you may use:
 
 ```bash
 .venv/bin/python -m compileall -q neuralpy tests
@@ -134,27 +137,28 @@ dependency).
 
 ## Source distribution contents
 
-`MANIFEST.in` explicitly includes `LICENSE`, `README.md`,
-`DEVELOPMENT_STATUS.md`, `pyproject.toml`, the four `legacy/` files
-(`neural_network.py`, `main.py`, `iris_model.npz`, `iris_preprocessing.npz`),
-and recursively `docs/*.md`, `examples/*.py`, `benchmarks/*.py`/`*.json` and
-`tests/*.py`. New Markdown docs and tests are therefore shipped automatically,
-but `CONTRIBUTING.md`/`DEVELOPMENT_SETUP.md` are not explicitly listed, and
-wheels exclude `legacy/` (it is not under `neuralpy/`).
-`neuralpy/py.typed` is included via package data.
+`MANIFEST.in` keeps the source distribution minimal: `LICENSE`, `README.md`,
+`pyproject.toml`, `neuralpy/py.typed` and the `neuralpy/` package sources.
+Development-only directories (`tests/`, `docs/`, `examples/`, `benchmarks/`,
+`audit/`, `legacy/`, `.github/`, `.venv/`) are intentionally pruned from the
+sdist. The wheel likewise contains only the `neuralpy/` package, `py.typed`,
+license and metadata. `docs/PACKAGING_AND_DISTRIBUTION.md` documents the exact
+contents.
 
 `tests/test_packaging.py` verifies the version (`1.0.0`), `py.typed`, public
-exports, registries, `pyproject.toml` metadata, required docs, example/benchmark
-syntax, and the untouched legacy Iris fixtures. Run it after changing metadata,
-exports or docs.
+exports, registries, `pyproject.toml` metadata (distribution name
+`neuralpy-framework`, import package `neuralpy`), required docs, example and
+benchmark syntax, and the untouched legacy Iris fixtures. Run it after changing
+metadata, exports or docs.
 
 ## Optional build
 
 ```bash
 .venv/bin/python -m pip install ".[build]"
 .venv/bin/python -m build
-# -> dist/neuralpy-1.0.0-py3-none-any.whl
-# -> dist/neuralpy-1.0.0.tar.gz
+.venv/bin/python -m twine check dist/*
+# -> dist/neuralpy_framework-1.0.0-py3-none-any.whl
+# -> dist/neuralpy_framework-1.0.0.tar.gz
 ```
 
 This is optional for normal contributions. The wheel is pure Python
@@ -162,7 +166,7 @@ This is optional for normal contributions. The wheel is pure Python
 
 ## First contribution checklist
 
-- [ ] `.venv/bin/python -m pytest -q` passes (787 tests at v1.0.0).
+- [ ] `.venv/bin/python -m pytest -q` passes (792 tests at v1.0.0).
 - [ ] Read [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) and
       [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
 - [ ] For extensions follow

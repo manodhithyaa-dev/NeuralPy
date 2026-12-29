@@ -1,13 +1,22 @@
 # NeuralPy Development Status
 
-**Status:** Phase 13 complete — all planned features implemented, tested,
-benchmarked, documented and packaged.
+**Status:** Phase 13 complete, with 1.0.0 PyPI release preparation complete.
 **Version:** 1.0.0
-**Last verified:** 2026-12-28
+**Last verified:** 2026-12-29
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
 Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1.
-(The package declares Python >= 3.9 compatibility and syntax-checks under 3.9,
-but only Python 3.14.4 was executed in this environment.)
+
+> **Release-preparation update (2026-12-29):** the current distribution name is
+> `neuralpy-framework` (import package remains `neuralpy`), the full **792-test**
+> suite and all 8 examples pass on **Python 3.9–3.14**, the sdist is minimal
+> (no tests/docs/examples/benchmarks/audit/legacy), and the wheel/sdist pass
+> `twine check` and clean-venv installs. Trusted Publishing is configured in
+> `.github/workflows/release.yml` but nothing has been uploaded. See
+> [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md),
+> [docs/PACKAGING_AND_DISTRIBUTION.md](docs/PACKAGING_AND_DISTRIBUTION.md),
+> [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and
+> [audit/PYPI_RELEASE_READINESS_REPORT.md](audit/PYPI_RELEASE_READINESS_REPORT.md).
+> Sections below are the historical Phase 13 development log unless noted.
 
 ## Completed work
 
@@ -121,8 +130,9 @@ utilities (also re-exported at top level).
   `iris_legacy.py`, `regression_mlp.py`, `classification_mlp.py`,
   `cnn_demo.py`, `autoencoder_vae.py`, `moe_demo.py`,
   `parallel_training.py`, `pruning_quantization_profiling.py`.
-- `pyproject.toml` (setuptools, name `neuralpy`, version `1.0.0`, NumPy as
-  only runtime dependency, `py.typed` package data, pytest config).
+- `pyproject.toml` (setuptools, distribution name `neuralpy-framework`, import
+  package `neuralpy`, version `1.0.0`, NumPy as only runtime dependency,
+  `py.typed` package data, pytest config).
 - Original `neural_network.py`, `main.py`, `iris_model.npz`,
   `iris_preprocessing.npz` preserved untouched in `legacy/` (see the legacy
   organization note below).
@@ -230,40 +240,30 @@ epochs, batch 32): all three variants reached test accuracy 1.0000; test loss
 sparse top-1 0.0120, sparse top-2 0.0093, dense soft 0.0003; test expert counts
 [36, 65, 27], [122, 79, 55], [128, 128, 128] respectively.
 
-## Packaging verification
-
-Commands run successfully in `.venv`:
+## Packaging verification (release preparation, 2026-12-29)
 
 ```bash
 .venv/bin/python -m build
-# -> dist/neuralpy-1.0.0-py3-none-any.whl (~188 KB, 84 files)
-# -> dist/neuralpy-1.0.0.tar.gz (~354 KB, 145 entries)
+# -> dist/neuralpy_framework-1.0.0-py3-none-any.whl (84 files)
+# -> dist/neuralpy_framework-1.0.0.tar.gz (104 entries)
+.venv/bin/python -m twine check dist/*
+# PASSED for both artifacts
 ```
 
-- Wheel contains 84 files including `neuralpy/py.typed`, the MIT license in
-  dist-info and the updated README metadata; no `tests/` in the wheel.
-- `MANIFEST.in` makes the sdist self-contained for contributors: in addition
-  to the package it ships `tests/`, `docs/`, `examples/`, `benchmarks/`,
-  legacy compatibility files (`legacy/neural_network.py`, `legacy/main.py`,
-  `legacy/iris_model.npz`, `legacy/iris_preprocessing.npz`), `README.md`,
-  `LICENSE` and `DEVELOPMENT_STATUS.md`.
-- Wheel installed into a brand-new clean virtual environment
-  (`/tmp/opencode/legacy-audit/venv-wheel`, NumPy and pytest pulled from PyPI)
-  and tested from outside the repository: `neuralpy` resolved to the venv
-  `site-packages`, version `1.0.0`; required import paths, MLP and SparseMoE
-  training, and evaluation all worked. The wheel contains no `legacy/`,
-  `tests/`, or `docs/` directories.
-- The unpacked sdist was tested in that clean environment: all **487 tests
-  passed** from the extracted `neuralpy-1.0.0/` tree with the local package
-  imported. The legacy compatibility tests (`TestLegacyArtefacts`,
-  `test_legacy_iris_checkpoint_loads`, `test_legacy_batchnorm_buffer_mapping`
-  and `test_inference_parallel_on_pretrained_legacy_iris_model`) passed there
-  as well, and `examples/iris_legacy.py` reported
-  `Max |neuralpy - legacy| logits: 0.000e+00`.
-- The `.venv` keeps **NeuralPy installed in editable mode** (resolves to the
-  repository source from `/tmp`). Generated `build/`, `dist/` and
-  `neuralpy.egg-info/` are not kept in the working tree; they are ignored by
-  `.gitignore` and recreated by `python -m build`.
+- Distribution name `neuralpy-framework`; import package `neuralpy`; version
+  `1.0.0`; runtime dependency `numpy>=1.24`; `neuralpy/py.typed` and MIT
+  `LICENSE` included; no `tests/`, `docs/`, `examples/`, `benchmarks/`,
+  `audit/`, `legacy/`, `.github/` or `.venv/` in either artifact.
+- The wheel and minimal sdist both install normally in clean Python 3.14.4
+  virtual environments, resolve NumPy from PyPI, and pass a representative
+  train/predict/save/load/checkpoint/legacy-format smoke script with 249
+  public exports.
+- Full suite and examples pass on Python 3.9–3.14 (792 tests each) via the
+  container matrix; CI uses `ubuntu-22.04` for Python 3.9 and `ubuntu-latest`
+  for 3.10–3.14.
+- The `.venv` keeps NeuralPy installed editable. Generated `build/`, `dist/`
+  and `neuralpy_framework.egg-info/` are ignored by `.gitignore` and are not
+  committed.
 
 ## Repository cleanup audit (2026-12-28)
 
@@ -291,9 +291,11 @@ Retained (dependencies audited before deciding):
   `legacy/iris_preprocessing.npz` — required by `tests/test_packaging.py`,
   `tests/test_core.py`, `tests/test_parallel.py`, `examples/iris_legacy.py`
   and the documented backward-compatibility contract (legacy checkpoint
-  loading with exact logit parity); also included in the sdist so those tests
-  pass there. They were originally at the repository root and were moved
-  unchanged into `legacy/` by a follow-up refactor.
+  loading with exact logit parity). They were originally at the repository
+  root and were moved unchanged into `legacy/` by a follow-up refactor. As of
+  the 1.0.0 release preparation they are excluded from both the wheel and the
+  minimal sdist; use a repository checkout for the legacy scripts and tests
+  that reference them.
 - `benchmarks/results/all_benchmarks.json` — raw measurements referenced by
   tests and documentation; regenerated after cleanup.
 - `docs/*.md`, `README.md`, `DEVELOPMENT_STATUS.md` — distinct, non-duplicate
@@ -310,8 +312,9 @@ The four legacy files were relocated unchanged from the repository root into
 `legacy/`: `legacy/neural_network.py`, `legacy/main.py`,
 `legacy/iris_model.npz` and `legacy/iris_preprocessing.npz`. `legacy/` holds
 the original implementation and compatibility fixtures; it is not part of the
-installed wheel, while `MANIFEST.in` includes it in the sdist so legacy tests
-run from the extracted source distribution. References were updated in
+installed wheel or the current minimal sdist (historical Phase 13 builds
+included it in the sdist so legacy tests ran from the extracted tree).
+References were updated in
 `examples/iris_legacy.py`, `tests/test_packaging.py`, `tests/test_core.py`,
 `tests/test_parallel.py`, `MANIFEST.in`, `README.md`, `docs/architecture.md`,
 `docs/guides.md`, two docstring/comment references in `neuralpy/core/`, and
@@ -360,9 +363,9 @@ These are deliberate, documented boundaries — not hidden failures:
    validation metrics; use `evaluate`/`predict` for dataset-level metrics.
 9. **Legacy files and `legacy/main.py`.** The original implementation and
    compatibility fixtures live untouched in `legacy/` and are not part of the
-   installed wheel (they are included in the sdist for tests). Legacy scripts
-   such as `legacy/main.py` therefore require a repository checkout or
-   extracted sdist. `neuralpy.load_model` rejects metadata-less legacy
+   installed wheel or minimal sdist. Legacy scripts such as
+   `legacy/main.py` therefore require a repository checkout.
+   `neuralpy.load_model` rejects metadata-less legacy
    archives; construct the matching `NeuralNetwork` and call `.load()` (or
    `load_model_weights`). The untouched `legacy/main.py` still requires the
    HuggingFace `datasets` package and network access for the Iris dataset, and
@@ -371,8 +374,9 @@ These are deliberate, documented boundaries — not hidden failures:
 10. **No GPU support, no real sparse kernels, no ONNX/TorchScript export.**
     `model.export` means saving a metadata + weights archive without optimizer
     state. Everything runs on CPU with NumPy/BLAS.
-11. **Python support.** Classifiers declare 3.9–3.14 and the source parses with
-    Python 3.9 grammar, but only Python 3.14.4 was executed here.
+11. **Python support.** The full 792-test suite and all examples pass on
+    Python 3.9–3.14 (NumPy 2.0.2–2.6.0); the `numpy>=1.24` lower bound was not
+    independently tested below 2.0.2.
 12. **Per-layer profiling** requires a top-level `layers` `ModuleList`
     (Sequential, MLP, CNN classifiers). Other models return an error entry in
     `Profiler.report(..., include_layers=True)`.
@@ -382,7 +386,7 @@ These are deliberate, documented boundaries — not hidden failures:
 
 ## Known bugs
 
-- None open within the tested scope; the full test suite passes (487 tests).
+- None open within the tested scope; the full test suite passes (792 tests).
 - Previously identified bugs in the new implementation were fixed as listed
   above. The files in `legacy/` (`neural_network.py` and `main.py`) were
   intentionally not modified, so their original limitations (global RNG,
@@ -406,6 +410,7 @@ These are deliberate, documented boundaries — not hidden failures:
   data-parallel replicas, and buffer synchronisation for process-based expert
   parallelism.
 - Additional architectures/layers (e.g. transposed convolution, sequence
-  generation utilities) and wider Python-version CI (only 3.14 executed here).
+  generation utilities); Python 3.9–3.14 CI is now implemented and locally
+  verified.
 - Larger benchmark matrix (bigger MoE models, longer training runs) and an
   actual PyTorch baseline run in an environment where PyTorch is installed.

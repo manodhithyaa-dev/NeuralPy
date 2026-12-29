@@ -1,9 +1,6 @@
 # NeuralPy Usage Guide
 
-**Version:** 1.0.0  
-**Python:** >= 3.9 (tested on 3.14.4)  
-**NumPy:** >= 1.24 (tested on 2.5.5)  
-**License:** MIT
+**Version:** 1.0.0 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 2.0.2–2.6.0) · **License:** MIT
 
 This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
 
@@ -78,16 +75,16 @@ The repository also ships a pre-created environment. If you use it, replace `pyt
 ```bash
 pip install .                          # wheel-style install from source
 pip install ".[dev,build]"             # pytest + build/wheel/setuptools
-python -m build                        # dist/neuralpy-1.0.0-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy-1.0.0-py3-none-any.whl
+python -m build                        # dist/neuralpy_framework-1.0.0-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-1.0.0-py3-none-any.whl
 ```
 
 | Extra | Installs | Purpose |
 | --- | --- | --- |
-| `dev` | `pytest>=7.0` | Run the test-suite. |
-| `build` | `build`, `wheel`, `setuptools>=77` | Build wheels and source distributions. |
+| `dev` | `pytest>=7.0` (`tomli>=2.0` on Python < 3.11) | Run the test-suite. |
+| `build` | `build>=1.0`, `twine>=5.0`, `wheel`, `setuptools>=77.0` | Build and check wheels and source distributions. |
 
-The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel, but is included in the source distribution (and of course in a checkout).
+The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel or the minimal source distribution; use a repository checkout to run the legacy scripts and fixtures. The distribution name is `neuralpy-framework`; the import name remains `neuralpy` (`pip install neuralpy-framework` after release).
 
 ### Verify the installation
 
@@ -1916,7 +1913,7 @@ All examples use small synthetic data (or the saved Iris checkpoint) and finish 
 9. **No GPU, sparse kernels, ONNX or TorchScript export.** `model.export` writes a metadata-and-weights `.npz` archive (optimizer omitted). Everything runs on CPU with NumPy/BLAS.
 10. **No pickle serialization.** Archives are `.npz` with JSON metadata; non-`.npz` extensions and missing-parent directories are rejected by savers (except checkpoint functions, which create parent directories).
 11. **Per-layer profiling requires a top-level `layers` `ModuleList`.** Other architectures yield an error entry in `Profiler.report(..., include_layers=True)`.
-12. **Python support tested only on 3.14.4.** Python 3.9–3.14 is declared and syntax-checked, not executed across versions in this repository.
+12. **Python support is verified on 3.9–3.14.** The full test suite and examples passed across that matrix; the legacy checkpoints remain supported as documented above.
 13. **Legacy script caveats.** `legacy/main.py` needs HuggingFace `datasets` plus network access, writes checkpoints to the current working directory, and raw Iris data is not shipped. `legacy/` is not in the wheel.
 14. **Benchmark scope.** Results are single-machine measurements with unpinned BLAS threads; PyTorch baseline numbers are absent when PyTorch is not installed.
 
