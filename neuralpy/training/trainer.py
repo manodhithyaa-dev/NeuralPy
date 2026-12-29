@@ -191,6 +191,22 @@ class Trainer:
             raise ValueError(f"{name} must be a positive integer, got {value!r}")
         return int(value)
 
+    @staticmethod
+    def _states_equal(left: dict, right: dict) -> bool:
+        if left.keys() != right.keys():
+            return False
+        for key in left:
+            a = np.asarray(left[key])
+            b = np.asarray(right[key])
+            if a.shape != b.shape or a.dtype != b.dtype:
+                return False
+            if np.issubdtype(a.dtype, np.floating):
+                if not np.array_equal(a, b, equal_nan=True):
+                    return False
+            elif not np.array_equal(a, b):
+                return False
+        return True
+
     def _fire(self, hook: str, *args):
         for cb in self.callbacks:
             getattr(cb, hook)(self, *args)
@@ -355,8 +371,29 @@ class Trainer:
             es = self.early_stopping
             if es is not None and es.stopped_epoch is not None:
                 history.stopped_epoch = es.stopped_epoch
+        # Snapshot the model state before on_train_end callbacks run so
+        # callback-initiated weight restoration/mutation is not overwritten
+        # by the Trainer's own best-state restore below.
+        state_before_end = {k: v.copy() for k, v in self.model.state_dict().items()}
         self._fire("on_train_end")
-        if self.restore_best_weights and self._best_state is not None:
+        callbacks_changed_state = not self._states_equal(
+            state_before_end, self.model.state_dict()
+        )
+        # An EarlyStopping callback that restored its own best weights owns
+        # restoration (its min_delta-aware best may differ from the Trainer's);
+        # do not silently overwrite it with the Trainer's tracked state.
+        callback_restored = any(
+            isinstance(cb, EarlyStopping)
+            and cb.restore_best_weights
+            and cb.best_weights is not None
+            for cb in self.callbacks
+        )
+        if (
+            self.restore_best_weights
+            and self._best_state is not None
+            and not callback_restored
+            and not callbacks_changed_state
+        ):
             self.model.load_state_dict(self._best_state, strict=True)
         return history
 

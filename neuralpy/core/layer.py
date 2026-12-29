@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 from collections.abc import MutableMapping
 
 import numpy as np
@@ -314,11 +315,27 @@ class ModuleList(Module):
     def __getitem__(self, index):
         if isinstance(index, slice):
             return ModuleList(list(self._modules.values())[index])
-        return self._modules[str(index)] if index >= 0 else self._modules[str(len(self._modules) + index)]
+        try:
+            index = operator.index(index)
+        except TypeError as exc:
+            raise TypeError(
+                f"ModuleList indices must be integers or slices, not {type(index).__name__}"
+            ) from exc
+        n = len(self._modules)
+        idx = index if index >= 0 else n + index
+        if not 0 <= idx < n:
+            raise IndexError("ModuleList index out of range")
+        return self._modules[str(idx)]
 
     def __setitem__(self, index: int, module: Module) -> None:
         if not isinstance(module, Module):
             raise TypeError(f"ModuleList only accepts Module instances, got {type(module).__name__}")
+        try:
+            index = operator.index(index)
+        except TypeError as exc:
+            raise TypeError(
+                f"ModuleList indices must be integers or slices, not {type(index).__name__}"
+            ) from exc
         n = len(self._modules)
         idx = index if index >= 0 else n + index
         if not 0 <= idx < n:

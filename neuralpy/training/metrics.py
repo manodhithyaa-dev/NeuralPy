@@ -6,6 +6,7 @@ import numpy as np
 
 from ..core.operations import sigmoid
 from ..losses.classification import BinaryCrossEntropy, CrossEntropy
+from ..utils.validation import check_probability
 
 
 # ------------------------------------------------------------ functional API
@@ -133,15 +134,7 @@ class BinaryAccuracy(Metric):
     name = "binary_accuracy"
 
     def __init__(self, threshold: float = 0.5):
-        if isinstance(threshold, (bool, np.bool_)):
-            raise TypeError("threshold must be a real number")
-        try:
-            threshold = float(threshold)
-        except (TypeError, ValueError) as exc:
-            raise TypeError("threshold must be a real number") from exc
-        if not np.isfinite(threshold):
-            raise ValueError(f"threshold must be finite, got {threshold}")
-        self.threshold = threshold
+        self.threshold = check_probability(threshold, "threshold")
 
     def __call__(self, y_true, y_pred, loss_fn=None) -> float:
         t = np.asarray(y_true)
