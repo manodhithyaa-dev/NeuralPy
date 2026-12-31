@@ -189,13 +189,19 @@ class TestExecutionConfigAndDevices:
             assert isinstance(get_backend("cuda"), CudaBackend)
             assert isinstance(get_backend("hybrid"), HybridBackend)
         else:
+            # Without the extension, cuda/hybrid fall back to NumPy unless
+            # strict=True is requested.
+            cuda_fallback = get_backend("cuda")
+            assert isinstance(cuda_fallback, NumPyBackend) and cuda_fallback.fallback_reason
+            hybrid_fallback = get_backend("hybrid")
+            assert isinstance(hybrid_fallback, NumPyBackend) and hybrid_fallback.fallback_reason
             with pytest.raises(DeviceUnavailableError):
-                get_backend("cuda")
+                get_backend("cuda", strict=True)
             with pytest.raises(DeviceUnavailableError):
-                get_backend("hybrid")
+                get_backend("hybrid", strict=True)
         with pytest.raises(ValueError):
             get_backend("tpu")
-        assert get_backend(ExecutionConfig(device="numpy"), device="cpu").device == "cpu"
+        assert get_backend(ExecutionConfig(device="numpy"), device="cpu").config.device == "cpu"
         with pytest.raises(TypeError):
             get_backend(3)
         assert resolve_backend is get_backend
