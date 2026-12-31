@@ -1,0 +1,97 @@
+{
+  "benchmark": "handwriting_backends",
+  "timestamp_utc": "2026-12-31T10:47:37Z",
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.5.5",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "processor": null,
+    "cpu_count": 16
+  },
+  "architecture": {
+    "input": 3072,
+    "hidden": [
+      1024,
+      512,
+      256,
+      128
+    ],
+    "classes": 10,
+    "batch": 128
+  },
+  "parity": {
+    "cuda_available": true,
+    "forward_max_diff": 2.5465053545004057e-06,
+    "gradient_max_diff": 1.0644766801348737e-07,
+    "optimizer_step_max_diff": 2.7673892066815142e-08,
+    "final_param_max_diff": 0.00010783087791346561,
+    "optimizer_state_max_diff": 6.634128441632131e-06,
+    "step_counter_match": true,
+    "all_finite": true,
+    "steps": 5
+  },
+  "benchmarks": [
+    {
+      "device": "numpy",
+      "backend": "numpy",
+      "dtype": "float64",
+      "step_ms": 37.83129420007754,
+      "throughput_samples_s": 3383.4422719732825,
+      "cpu_percent": 1552.6416575305252,
+      "gpu_util_percent": null,
+      "vram_used_mb": null,
+      "vram_total_mb": 5821.8125
+    },
+    {
+      "device": "cpu",
+      "backend": "native-cpu",
+      "dtype": "float32",
+      "step_ms": 22.047852933368024,
+      "throughput_samples_s": 5805.5539642266085,
+      "cpu_percent": 1273.728561455442,
+      "gpu_util_percent": null,
+      "vram_used_mb": null,
+      "vram_total_mb": 5821.8125
+    },
+    {
+      "device": "cuda",
+      "backend": "cuda",
+      "dtype": "float32",
+      "step_ms": 7.849575766643587,
+      "throughput_samples_s": 16306.613733691207,
+      "cpu_percent": 100.91373388178826,
+      "gpu_util_percent": 26.0,
+      "vram_used_mb": 322.0,
+      "vram_total_mb": 5821.8125
+    },
+    {
+      "device": "hybrid",
+      "backend": "hybrid",
+      "dtype": "float32",
+      "step_ms": 8.955316899906999,
+      "throughput_samples_s": 14293.18486778835,
+      "cpu_percent": 1474.8809912917566,
+      "gpu_util_percent": 40.0,
+      "vram_used_mb": 364.0,
+      "vram_total_mb": 5821.8125
+    },
+    {
+      "device": "auto",
+      "backend": "auto",
+      "dtype": "float32",
+      "step_ms": 7.825510866678088,
+      "throughput_samples_s": 16356.75960083814,
+      "cpu_percent": 100.74741616641188,
+      "gpu_util_percent": 22.0,
+      "vram_used_mb": 430.0,
+      "vram_total_mb": 5821.8125
+    }
+  ],
+  "available_devices": [
+    "numpy",
+    "cpu",
+    "cuda",
+    "hybrid"
+  ]
+}

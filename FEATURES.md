@@ -1,6 +1,6 @@
 # NeuralPy Features
 
-A catalogue of what NeuralPy 2.0.0rc1 implements, with honest notes on scope
+A catalogue of what NeuralPy 2.0.0rc2 implements, with honest notes on scope
 and limitations. Every item is exercised by the test-suite (997 tests) or the
 example scripts; see [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) and
 [audit/POST_REMEDIATION_TEST_REPORT.md](audit/POST_REMEDIATION_TEST_REPORT.md).

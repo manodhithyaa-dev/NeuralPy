@@ -220,6 +220,9 @@ the right one. No universal speedup is claimed.
 
 * CUDA/hybrid are float32-only; no fp16/bf16.
 * The device-resident executor supports `Dense` + `ReLU`/`LeakyReLU`/`Sigmoid`/
-  `Tanh`/`GELU`/`Softmax`; other layers fall back to per-op dispatch.
+  `Tanh`/`GELU`/`Softmax`; other layers fall back to per-op dispatch. It is used
+  by `Sequential` and by the `MLP`-family architectures (`MLP`, `DeepMLP`,
+  `WideMLP`, `FullyConnectedClassifier`, `FullyConnectedRegressor`) for 2-D
+  inputs; higher-rank inputs and unsupported stacks use per-layer dispatch.
 * Hybrid placement is a heuristic, not an optimal scheduler.
 * Memory pools reduce allocation churn but do not increase total capacity.

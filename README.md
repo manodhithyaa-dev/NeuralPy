@@ -7,11 +7,11 @@ architectures with explicit `forward`/`backward` methods—no PyTorch,
 TensorFlow, JAX, or autograd engine. It is designed for learning, small
 experiments, deterministic CPU workflows, and readable extension.
 
-**Version:** `2.0.0rc1` · **Distribution:** `neuralpy-framework` · **Import:**
+**Version:** `2.0.0rc2` · **Distribution:** `neuralpy-framework` · **Import:**
 `neuralpy` · **Python:** `>=3.9` (tested 3.9–3.14) · **NumPy:** `>=1.24`
 (tested 1.24.0–2.6.0) · **License:** MIT
 
-> **Release status:** `2.0.0rc1` is tagged `v2.0.0rc1` and published to
+> **Release status:** `2.0.0rc2` is tagged `v2.0.0rc2` and published to
 > **TestPyPI** as the first NeuralPy 2.x release candidate. Production PyPI
 > publication is intentionally disabled. See [Installation](docs/INSTALLATION.md),
 > [Execution Backends](docs/backends.md) and [Changelog](CHANGELOG.md).
@@ -41,13 +41,13 @@ experiments, deterministic CPU workflows, and readable extension.
 
 Requires Python `>=3.9` and `numpy>=1.24`.
 
-### From TestPyPI (current 2.0.0rc1 release candidate)
+### From TestPyPI (current 2.0.0rc2 release candidate)
 
 ```bash
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==2.0.0rc1
+  neuralpy-framework==2.0.0rc2
 ```
 
 Production PyPI publication is disabled; use TestPyPI or a local
@@ -69,8 +69,8 @@ pip install .
 python -m pip install ".[build]"
 python -m build
 python -m twine check dist/*
-# dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
+# dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
 ```
 
 ### Optional native C++ CPU engine
@@ -114,7 +114,7 @@ occupied by an unrelated project); the import name remains `neuralpy`:
 import neuralpy as nf
 from neuralpy import MLP
 from neuralpy.layers import Dense, ReLU
-print(nf.__version__)   # 2.0.0rc1
+print(nf.__version__)   # 2.0.0rc2
 ```
 
 ---
@@ -289,7 +289,7 @@ python benchmarks/run_all.py
 
 CI runs compile checks, the test suite, all examples, a compatibility smoke
 check, and clean wheel/sdist smoke installs across a Python 3.9–3.14 / NumPy
-1.24.0–latest compatible matrix; the `v2.0.0rc1` release workflow publishes to
+1.24.0–latest compatible matrix; the `v2.0.0rc2` release workflow publishes to
 TestPyPI with production publication explicitly disabled. See the
 [Testing Guide](docs/TESTING_GUIDE.md), [Benchmarks](docs/benchmarks.md), and
 [Development Setup](DEVELOPMENT_SETUP.md).

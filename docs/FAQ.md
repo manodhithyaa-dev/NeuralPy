@@ -16,7 +16,7 @@ The package declares Python `>=3.9` (classifiers list 3.9–3.14) and
 `numpy>=1.24`. The historical 1.0.1 matrix passed the then-current 830-test
 suite and all examples in 9 Python/NumPy combinations across Python 3.9–3.14
 (NumPy 1.24.0–2.6.0; the 1.24.0 floor is tested on Python 3.9–3.11 where NumPy
-supports it). The 2.0.0rc1 tree runs 997 tests locally and exercises the same
+supports it). The 2.0.0rc2 tree runs 997 tests locally and exercises the same
 CI matrix on release; see [COMPATIBILITY.md](COMPATIBILITY.md) for the exact run
 table and exclusions.
 
@@ -141,8 +141,8 @@ the repository root. The example scripts insert the project root into
 `sys.path`, so they also work when invoked directly from the root.
 
 **What do `python -m build` produce?**
-`dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl` (pure Python) and
-`dist/neuralpy_framework-2.0.0rc1.tar.gz`. See
+`dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl` (pure Python) and
+`dist/neuralpy_framework-2.0.0rc2.tar.gz`. See
 [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md).
 
 **Why is the distribution called `neuralpy-framework` instead of `neuralpy`?**

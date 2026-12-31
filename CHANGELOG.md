@@ -17,6 +17,48 @@ as `neuralpy.__version__`.
 - Dense fast-path regression tests now use dtype-appropriate tolerances where
   `np.dot` and `@` can select different BLAS layouts for non-contiguous views.
 
+## [2.0.0rc2] — 2026-12-31
+
+Correctness release candidate on top of `2.0.0rc1`. It fixes a CUDA weight
+corruption bug and makes `MLP`-family architectures use the same device-resident
+executor as `Sequential`. Published to **TestPyPI** as
+`neuralpy-framework==2.0.0rc2`; production PyPI publication is intentionally
+disabled. The `[2.0.0rc1]`, `[1.0.2]`, `[1.0.1]` and `[1.0.0]` entries below
+are retained as historical records.
+
+### Fixed
+
+- **CUDA optimizer read uninitialised VRAM.** `CudaBackend.optimizer_step_for_model`
+  built a device executor from `model.layers` and ran the optimizer on its
+  device weight buffers, but those buffers are only populated by the executor's
+  `forward`. For a model whose `forward` did not use the executor (notably
+  `MLP`), the optimizer read uninitialised device memory and wrote it back,
+  corrupting `layers.0.W` and `layers.2.W` (observed max deviation ~6.0 from the
+  NumPy reference after a single step). The executor now refreshes the device
+  weights before the optimizer step whenever they are not known to be current,
+  and the optimizer state is seeded from a restored checkpoint.
+- **Optimizer state was not captured for CUDA checkpoints.** The device
+  executor now keeps `optimizer.state` in sync lazily (on `state_dict()`) and
+  restores it on `load_state_dict()`, so Adam moments and step counters survive
+  checkpoint save/resume.
+
+### Added
+
+- `MLP`, `DeepMLP`, `WideMLP`, `FullyConnectedClassifier`,
+  `FullyConnectedRegressor` and `ResidualMLP` now accept a keyword-only
+  `device=None` / `execution_config=None` (backward compatible) and cast to
+  float32 when a GPU backend is bound.
+- `Architecture._model_executor()` mirrors `Sequential._model_executor()`, and
+  `MLP.forward`/`backward` use the device-resident executor for 2-D inputs and
+  supported layer stacks (Dense + ReLU/LeakyReLU/Sigmoid/Tanh/GELU/Softmax),
+  falling back to per-layer dispatch otherwise. This makes `MLP` on CUDA
+  ~3.5x faster than the native CPU backend on the
+  `3072->1024->512->256->128` workload.
+- `Module._invalidate_executor()` and `ExecutionBackend.invalidate_model_executor()`
+  drop stale device executors after `astype` / `load_state_dict`.
+- `tests/test_mlp_backends.py` (32 tests) and
+  `benchmarks/bench_handwriting_backends.py`.
+
 ## [2.0.0rc1] — 2026-12-31
 
 First NeuralPy 2.x release candidate. It adds a pluggable execution-backend

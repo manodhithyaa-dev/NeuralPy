@@ -181,6 +181,33 @@ class Architecture(Model):
             arr = arr.astype(np.float64)
         return arr
 
+    # ------------------------------------------------------- device execution
+    def _model_executor(self):
+        """Return a device-resident executor for this model, or ``None``.
+
+        Mirrors :meth:`neuralpy.core.model.Sequential._model_executor`: backends
+        such as CUDA/hybrid/auto can run a whole ``Dense`` + activation stack
+        without per-op host round-trips.  The executor is cached on the model and
+        invalidated when the layer count changes or the model is re-cast /
+        reloaded (see :meth:`neuralpy.core.layer.Module._invalidate_executor`).
+        """
+        backend = self.__dict__.get("_execution_backend")
+        if backend is None:
+            return None
+        layers = getattr(self, "layers", None)
+        if layers is None:
+            return None
+        cached = self.__dict__.get("_model_executor_cache")
+        n_layers = len(layers)
+        if cached is not None and cached[0] == n_layers:
+            return cached[1]
+        try:
+            executor = backend.model_executor(self)
+        except Exception:
+            executor = None
+        object.__setattr__(self, "_model_executor_cache", (n_layers, executor))
+        return executor
+
 
 __all__ = [
     "Architecture",

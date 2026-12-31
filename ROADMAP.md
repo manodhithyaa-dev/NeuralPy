@@ -1,6 +1,6 @@
 # NeuralPy Roadmap
 
-**Current version:** 2.0.0rc1 (first NeuralPy 2.x release candidate, tagged `v2.0.0rc1` and published on TestPyPI; production PyPI publication is intentionally disabled; see [`pyproject.toml`](pyproject.toml)).
+**Current version:** 2.0.0rc2 (first NeuralPy 2.x release candidate, tagged `v2.0.0rc2` and published on TestPyPI; production PyPI publication is intentionally disabled; see [`pyproject.toml`](pyproject.toml)).
 **Status:** Phase 14 complete — implemented, tested, benchmarked, documented and
 packaged. The items below are future enhancements, not unfinished core features.
 
@@ -9,7 +9,7 @@ section of [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) and the known
 limitations listed in the [README](README.md#known-limitations). Nothing here is
 a commitment to a version number or date. `v1.0.0`, `v1.0.1` and `v1.0.2` are
 tagged and published on TestPyPI; production PyPI publication is disabled, and
-the release notes are recorded in the [CHANGELOG](CHANGELOG.md). `v2.0.0rc1` adds
+the release notes are recorded in the [CHANGELOG](CHANGELOG.md). `v2.0.0rc2` adds
 the native CPU, CUDA and hybrid execution backends.
 
 ## Guiding principles

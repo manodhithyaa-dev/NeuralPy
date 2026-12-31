@@ -257,6 +257,10 @@ class HybridBackend(ExecutionBackend):
     def model_executor(self, model):
         return _hybrid_executor_for(self, model)
 
+    def invalidate_model_executor(self, model) -> None:
+        with _HYBRID_LOCK:
+            _HYBRID_EXECUTORS.pop(model, None)
+
 
 _HYBRID_EXECUTORS: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
 _HYBRID_LOCK = threading.Lock()

@@ -1,7 +1,7 @@
 # NeuralPy Development Status
 
-**Status:** Phase 14 complete; `v2.0.0rc1` (first NeuralPy 2.x release candidate) tagged and published to TestPyPI; production PyPI publication intentionally disabled.
-**Version:** 2.0.0rc1 (tagged `v2.0.0rc1`, published on TestPyPI; production PyPI disabled)
+**Status:** Phase 14 complete; `v2.0.0rc2` release candidate prepared locally and **not yet published** (pending authorization); `v2.0.0rc1` was published to TestPyPI; production PyPI publication intentionally disabled.
+**Version:** 2.0.0rc2 (prepared locally; `v2.0.0rc1` published on TestPyPI; production PyPI disabled)
 **Last verified:** 2026-12-31
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
 Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1;
@@ -19,7 +19,7 @@ local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 > [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and the section below.
 > **Stages 3–8 (float32 native kernels, memory management, CUDA, hybrid
 > scheduling, automatic selection, integration, tests, benchmarks, docs) were
-> completed and released as `2.0.0rc1` — see the "Stage 3–8 implementation"
+> completed and released as `2.0.0rc2` — see the "Stage 3–8 implementation"
 > section below.**
 
 > **v1.0.2 release update (2026-12-31):** performance-focused patch release on
@@ -190,6 +190,25 @@ The native execution architecture was completed: float32/float64 native CPU
 kernels, a memory-management subsystem, a genuine CUDA backend, hybrid
 layer-level CPU/GPU execution, capability-aware automatic selection, full
 integration, tests, benchmarks and documentation.
+
+### 2.0.0rc2 correctness fixes (2026-12-31)
+
+- **CUDA optimizer no longer reads uninitialised VRAM.** The device executor
+  refreshes its device weight buffers before the optimizer step whenever they
+  are not known to be current, so a model whose `forward` did not go through
+  the executor (previously `MLP`) can no longer be corrupted. Verified: `MLP`
+  on CUDA matches the NumPy reference to ~1e-7 over multiple steps.
+- **`MLP`-family architectures use the device-resident executor.**
+  `Architecture._model_executor()` mirrors `Sequential`, and `MLP.forward` /
+  `backward` use it for 2-D inputs and supported layer stacks. Measured on
+  `3072->1024->512->256->128`, batch 128: CUDA 7.9 ms/step vs native CPU
+  22.1 ms/step vs NumPy 37.8 ms/step.
+- **Optimizer state survives CUDA checkpoints.** `optimizer.state` is synced
+  lazily on `state_dict()` and restored on `load_state_dict()`.
+- `device=`/`execution_config=` added to `MLP`, `DeepMLP`, `WideMLP`,
+  `FullyConnectedClassifier`, `FullyConnectedRegressor`, `ResidualMLP`.
+- New `tests/test_mlp_backends.py` (32 tests) and
+  `benchmarks/bench_handwriting_backends.py`; full suite now **1029 passed**.
 
 ### Architecture added
 

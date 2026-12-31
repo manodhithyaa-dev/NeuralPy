@@ -84,8 +84,16 @@ class MLP(Architecture):
         metrics=None,
         seed=None,
         name: str | None = None,
+        device: str | None = None,
+        execution_config=None,
     ):
-        super().__init__(loss=None, optimizer=None, name=name)
+        super().__init__(
+            loss=None,
+            optimizer=None,
+            name=name,
+            device=device,
+            execution_config=execution_config,
+        )
         self.input_dim = check_positive_int(input_dim, "input_dim")
         self.output_dim = (
             self.input_dim if output_dim is None else check_positive_int(output_dim, "output_dim")
@@ -122,16 +130,31 @@ class MLP(Architecture):
         self._configure(loss=loss, optimizer=optimizer, lr=lr, l1=l1, l2=l2, metrics=metrics)
         self.metrics = metrics
         self._seed_rngs(self, seed)
+        # Cast float64 -> float32 when a GPU backend was requested so the
+        # device-resident executor can run (CUDA/hybrid are float32-only).
+        self._maybe_cast_for_backend()
 
     def forward(self, x, training=None):
         arr = self._check_training_input(x, self.input_dim, "MLP")
         training = self._resolve_training(training)
+        # Use the device-resident executor (CUDA/hybrid/auto) for 2-D batches;
+        # fall back to per-layer dispatch for higher-rank inputs or unsupported
+        # layer stacks.  ``_executor_active`` lets ``backward`` mirror the path
+        # that ``forward`` took.
+        executor = self._model_executor() if arr.ndim == 2 else None
+        object.__setattr__(self, "_executor_active", executor is not None)
+        if executor is not None:
+            return executor.forward(arr, training=training)
         out = arr
         for layer in self.layers:
             out = layer(out, training=training)
         return out
 
     def backward(self, grad):
+        if self.__dict__.get("_executor_active"):
+            executor = self._model_executor()
+            if executor is not None:
+                return executor.backward(grad)
         g = np.asarray(grad)
         for layer in reversed(self.layers):
             g = layer.backward(g)
@@ -196,6 +219,8 @@ class FullyConnectedClassifier(MLP):
         metrics=None,
         seed=None,
         name: str | None = None,
+        device: str | None = None,
+        execution_config=None,
     ):
         num_classes = check_positive_int(num_classes, "num_classes")
         super().__init__(
@@ -214,6 +239,8 @@ class FullyConnectedClassifier(MLP):
             metrics=metrics,
             seed=seed,
             name=name,
+            device=device,
+            execution_config=execution_config,
         )
         self.num_classes = num_classes
 
@@ -262,6 +289,8 @@ class FullyConnectedRegressor(MLP):
         metrics=None,
         seed=None,
         name: str | None = None,
+        device: str | None = None,
+        execution_config=None,
     ):
         super().__init__(
             input_dim,
@@ -280,6 +309,8 @@ class FullyConnectedRegressor(MLP):
             metrics=metrics,
             seed=seed,
             name=name,
+            device=device,
+            execution_config=execution_config,
         )
 
 
@@ -312,8 +343,16 @@ class ResidualMLP(Architecture):
         metrics=None,
         seed=None,
         name: str | None = None,
+        device: str | None = None,
+        execution_config=None,
     ):
-        super().__init__(loss=None, optimizer=None, name=name)
+        super().__init__(
+            loss=None,
+            optimizer=None,
+            name=name,
+            device=device,
+            execution_config=execution_config,
+        )
         self.input_dim = check_positive_int(input_dim, "input_dim")
         self.output_dim = (
             self.input_dim if output_dim is None else check_positive_int(output_dim, "output_dim")
@@ -352,6 +391,7 @@ class ResidualMLP(Architecture):
         self._configure(loss=loss, optimizer=optimizer, lr=lr, l1=l1, l2=l2, metrics=metrics)
         self.metrics = metrics
         self._seed_rngs(self, seed)
+        self._maybe_cast_for_backend()
 
     def forward(self, x, training=None):
         arr = self._check_training_input(x, self.input_dim, "ResidualMLP")

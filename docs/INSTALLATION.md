@@ -1,6 +1,6 @@
 # Installation
 
-This page covers installing NeuralPy 2.0.0rc1 for normal use, installing the
+This page covers installing NeuralPy 2.0.0rc2 for normal use, installing the
 current TestPyPI release in an isolated environment, and setting up an editable
 checkout for development.
 
@@ -20,8 +20,8 @@ development headers (`Python.h`), and the `native` extra (`pybind11`). The CUDA
 GPU engine additionally requires a CUDA toolkit (`nvcc`, `libcudart`,
 `libcublas`) and the `cuda` extra. PyTorch and TensorFlow are never required.
 
-> **Release channel note:** NeuralPy `2.0.0rc1` is published to **TestPyPI** as
-> `neuralpy-framework==2.0.0rc1`. Production PyPI publication is intentionally
+> **Release channel note:** NeuralPy `2.0.0rc2` is published to **TestPyPI** as
+> `neuralpy-framework==2.0.0rc2`. Production PyPI publication is intentionally
 > disabled. Use TestPyPI or a local checkout when following this guide.
 
 ---
@@ -57,7 +57,7 @@ python -m pip install --upgrade pip
 
 ## 2. Install NeuralPy
 
-### Option A — current TestPyPI release (2.0.0rc1)
+### Option A — current TestPyPI release (2.0.0rc2)
 
 TestPyPI hosts the NeuralPy project, while NumPy is resolved from production
 PyPI:
@@ -66,18 +66,18 @@ PyPI:
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==2.0.0rc1
+  neuralpy-framework==2.0.0rc2
 ```
 
 Verify that the installed distribution and import name are correct:
 
 ```bash
 python -c "import importlib.metadata as m, neuralpy; print(m.version('neuralpy-framework'), neuralpy.__version__)"
-# 2.0.0rc1 2.0.0rc1
+# 2.0.0rc2 2.0.0rc2
 ```
 
 If you request only `neuralpy-framework` without a version pin, pip may select
-the newest version available on the configured indexes. Pinning `==2.0.0rc1`
+the newest version available on the configured indexes. Pinning `==2.0.0rc2`
 matches the currently documented release.
 
 ### Option B — editable install from a repository checkout
@@ -128,16 +128,16 @@ python -m twine check dist/*
 Expected artifacts:
 
 ```text
-dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
-dist/neuralpy_framework-2.0.0rc1.tar.gz
+dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
+dist/neuralpy_framework-2.0.0rc2.tar.gz
 ```
 
 Install the wheel (preferred) or the source distribution:
 
 ```bash
-python -m pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
+python -m pip install dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
 # or
-python -m pip install dist/neuralpy_framework-2.0.0rc1.tar.gz
+python -m pip install dist/neuralpy_framework-2.0.0rc2.tar.gz
 ```
 
 Without the `build` package, you can build a wheel with:
@@ -157,8 +157,8 @@ contents of both artifacts.
 
 ### Production PyPI
 
-Production PyPI publication for `2.0.0rc1` is intentionally disabled. Do not
-assume a plain `pip install neuralpy-framework` resolves to version 2.0.0rc1.
+Production PyPI publication for `2.0.0rc2` is intentionally disabled. Do not
+assume a plain `pip install neuralpy-framework` resolves to version 2.0.0rc2.
 When a future production release is enabled, the distribution name will remain
 `neuralpy-framework` and the import name will remain `neuralpy`.
 
@@ -265,8 +265,8 @@ import neuralpy as nf
 from neuralpy import MLP
 from neuralpy.layers import Dense, ReLU
 
-print(metadata.version("neuralpy-framework"))   # 2.0.0rc1
-print(nf.__version__)                           # 2.0.0rc1
+print(metadata.version("neuralpy-framework"))   # 2.0.0rc2
+print(nf.__version__)                           # 2.0.0rc2
 print(len(nf.__all__))                          # 292 public names
 print(nf.__file__)                              # path under site-packages (non-editable install)
 ```
@@ -311,8 +311,8 @@ uninstall step is needed.
 - **`ModuleNotFoundError: No module named 'neuralpy'`** — make sure the virtual
   environment is activated and the distribution is installed in the same
   interpreter you are running (`python -m pip show neuralpy-framework`).
-- **`No matching distribution found for neuralpy-framework==2.0.0rc1`** — you are
-  probably querying production PyPI, where publication of 2.0.0rc1 is disabled.
+- **`No matching distribution found for neuralpy-framework==2.0.0rc2`** — you are
+  probably querying production PyPI, where publication of 2.0.0rc2 is disabled.
   Use the TestPyPI command above.
 - **NumPy resolution errors on TestPyPI** — include
   `--extra-index-url https://pypi.org/simple/` so pip can fetch NumPy from

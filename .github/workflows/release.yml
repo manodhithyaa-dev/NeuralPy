@@ -41,7 +41,7 @@ jobs:
               raise SystemExit(
                   f"Release tag {tag!r} must match vMAJOR.MINOR.PATCH "
                   "(optionally with a pre-release suffix, for example "
-                  "v1.0.0 or v2.0.0rc1)"
+                  "v1.0.0 or v2.0.0rc2)"
               )
           tag_version = match.group(1)
           project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]

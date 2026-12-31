@@ -1,6 +1,6 @@
 # Testing Guide
 
-NeuralPy 2.0.0rc1 uses **pytest** only. The suite lives in `tests/` and the
+NeuralPy 2.0.0rc2 uses **pytest** only. The suite lives in `tests/` and the
 reference run in this checkout is:
 
 ```bash

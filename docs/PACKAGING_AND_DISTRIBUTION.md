@@ -11,7 +11,7 @@ From [`pyproject.toml`](../pyproject.toml):
 
 - **Distribution name:** `neuralpy-framework`
 - **Import package:** `neuralpy` (the distribution and import names differ)
-- **Version:** `2.0.0rc1`
+- **Version:** `2.0.0rc2`
 - **Runtime dependency:** `numpy>=1.24` (the only one)
 - **Python:** `>=3.9`
 - **License:** MIT, declared as `license = "MIT"` with
@@ -39,9 +39,9 @@ neuralpy = ["py.typed"]
 
 ## Installing
 
-### From TestPyPI (current 2.0.0rc1 release candidate)
+### From TestPyPI (current 2.0.0rc2 release candidate)
 
-NeuralPy `2.0.0rc1` is published on TestPyPI; production PyPI publication is
+NeuralPy `2.0.0rc2` is published on TestPyPI; production PyPI publication is
 intentionally disabled. Install the pinned release while
 resolving NumPy from production PyPI:
 
@@ -49,10 +49,10 @@ resolving NumPy from production PyPI:
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==2.0.0rc1
+  neuralpy-framework==2.0.0rc2
 ```
 
-Production publication is intentionally disabled for the `v2.0.0rc1` release:
+Production publication is intentionally disabled for the `v2.0.0rc2` release:
 the `publish-pypi` job is guarded by the repository variable
 `ENABLE_PRODUCTION_PYPI` and is skipped unless explicitly enabled. Production
 installation therefore remains unavailable until a future release enables that
@@ -82,7 +82,7 @@ package be imported from any working directory.
 ### Installing a built wheel
 
 ```bash
-pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
+pip install dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
 ```
 
 ## Building the distributions
@@ -97,8 +97,8 @@ python -m twine check dist/*
 
 This produces two artifacts in `dist/`:
 
-- `dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl` — the wheel.
-- `dist/neuralpy_framework-2.0.0rc1.tar.gz` — the source distribution (sdist).
+- `dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl` — the wheel.
+- `dist/neuralpy_framework-2.0.0rc2.tar.gz` — the source distribution (sdist).
 
 An alternative that does not require the `build` package:
 
@@ -155,15 +155,15 @@ standalone `legacy/` fixtures stay in the repository and are not bundled.
 ```bash
 python -m venv /tmp/nf-verify
 /tmp/nf-verify/bin/python -m pip install --upgrade pip
-/tmp/nf-verify/bin/python -m pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
+/tmp/nf-verify/bin/python -m pip install dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
 cd /tmp
 /tmp/nf-verify/bin/python -c "import importlib.metadata as m, neuralpy; print(m.version('neuralpy-framework'), neuralpy.__version__, neuralpy.__file__)"
 ```
 
-Expected output includes `2.0.0rc1 2.0.0rc1` and a path under `site-packages`. Run
+Expected output includes `2.0.0rc2 2.0.0rc2` and a path under `site-packages`. Run
 the check from outside the repository so the import resolves to the installed
 package rather than the source tree. Repeat with
-`dist/neuralpy_framework-2.0.0rc1.tar.gz` to verify the source distribution.
+`dist/neuralpy_framework-2.0.0rc2.tar.gz` to verify the source distribution.
 
 ## Distribution notes
 

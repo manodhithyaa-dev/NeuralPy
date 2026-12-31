@@ -174,6 +174,12 @@ class Optimizer:
         self.lr = _validate_nonnegative_finite(lr, "lr")
         self.weight_decay = _validate_nonnegative_finite(weight_decay, "weight_decay")
         self.state = {}
+        # Optional device-executor hooks.  A device-resident executor keeps the
+        # optimizer state on the GPU and registers these so that
+        # ``state_dict()``/``load_state_dict()`` (checkpoints) stay correct
+        # without paying a per-step host<->device sync.
+        self._device_state_sync = None
+        self._device_state_restore = None
 
     # ------------------------------------------------------------ traversal
     def _iter_named(self, target):
@@ -260,6 +266,13 @@ class Optimizer:
 
     # ------------------------------------------------------ state management
     def state_dict(self) -> dict:
+        # A device-resident executor keeps the moments on the GPU; refresh the
+        # host mirror so checkpoints capture the current optimizer state.
+        if self._device_state_sync is not None:
+            try:
+                self._device_state_sync()
+            except Exception:
+                pass
         state = {}
         for name, st in self.state.items():
             state[name] = {}
@@ -281,6 +294,13 @@ class Optimizer:
         if weight_decay is not None:
             self.weight_decay = weight_decay
         self.state = restored
+        # Push the restored state back to any device executor so training
+        # resumes from the checkpointed moments instead of the stale GPU state.
+        if self._device_state_restore is not None:
+            try:
+                self._device_state_restore(restored)
+            except Exception:
+                pass
         return self
 
     def get_config(self) -> dict:

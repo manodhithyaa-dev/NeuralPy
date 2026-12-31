@@ -44,8 +44,10 @@ defects and their resolutions are recorded in `audit/BUG_AUDIT_REPORT.md`.
   of a model that fits in VRAM on the GPU, but host RAM still holds the
   CPU-placed parameters and activations.
 * **The device-resident executor supports a layer subset.** `Dense` plus
-  `ReLU`/`LeakyReLU`/`Sigmoid`/`Tanh`/`GELU`/`Softmax` (last axis). Other layers
-  fall back to per-op dispatch, which is correct but pays per-op transfers.
+  `ReLU`/`LeakyReLU`/`Sigmoid`/`Tanh`/`GELU`/`Softmax` (last axis). It is used
+  by `Sequential` and the `MLP`-family architectures for 2-D inputs; other
+  layers and higher-rank inputs fall back to per-op dispatch, which is correct
+  but pays per-op transfers.
 * **Thread configuration is process-global.** OpenMP worker counts and
   OpenBLAS thread counts are set process-wide; multiple `NativeCPUBackend`
   instances with different `cpu_threads` share the last applied setting. A

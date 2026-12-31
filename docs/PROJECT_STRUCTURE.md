@@ -1,6 +1,6 @@
 # Project Structure
 
-This page maps the actual NeuralPy 2.0.0rc1 repository layout so contributors
+This page maps the actual NeuralPy 2.0.0rc2 repository layout so contributors
 know where code, tests, examples and documentation belong. It reflects the
 source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 
@@ -21,7 +21,7 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ├── native/cpp/                    # optional C++17 CPU engine (CMake + pybind11)
 ├── native/cuda/                   # optional CUDA GPU engine (CMake + nvcc + cuBLAS)
 ├── scripts/                       # optional native/CUDA build helpers
-├── tests/                         # pytest suite (997 tests at v2.0.0rc1)
+├── tests/                         # pytest suite (997 tests at v2.0.0rc2)
 ├── examples/                      # runnable example scripts
 ├── benchmarks/                    # benchmark scripts and recorded JSON results
 ├── legacy/                        # untouched original implementation + Iris fixtures
@@ -40,7 +40,7 @@ optional C++ CPU engine build only).
 
 ```text
 neuralpy/
-├── __init__.py               # re-exports 292 public names; __version__ = "2.0.0rc1"
+├── __init__.py               # re-exports 292 public names; __version__ = "2.0.0rc2"
 ├── py.typed                  # PEP 561 marker
 ├── backends/                 # config.py, base.py, numpy_backend.py,
 │                             # native_backend.py, cuda_backend.py,
@@ -163,7 +163,7 @@ build on core; architectures, training, parallel, profiling and data compose
 them. There is no autodiff engine: every backward pass is hand-written.
 
 The top-level `neuralpy/__init__.py` imports and re-exports public symbols
-from all subpackages and defines `__all__` (292 names at 2.0.0rc1).
+from all subpackages and defines `__all__` (292 names at 2.0.0rc2).
 Each subpackage defines its own `__all__`; `tests/test_packaging.py` asserts
 names are unique, importable, and also present at the top level.
 

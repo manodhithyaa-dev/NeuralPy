@@ -708,6 +708,10 @@ class CudaBackend(ExecutionBackend):
         """Return a cached device-resident executor for ``model`` or ``None``."""
         return _executor_for(self, model)
 
+    def invalidate_model_executor(self, model) -> None:
+        with _EXEC_LOCK:
+            _EXECUTORS.pop(model, None)
+
     def optimizer_step_for_model(self, model, optimizer, eligible):
         executor = self.model_executor(model)
         if executor is not None and hasattr(executor, "optimizer_step"):
@@ -806,6 +810,12 @@ class CudaSequentialExecutor:
         self._bufs = []  # activation buffers per layer index
         self._params = []  # per dense plan entry: dict of device buffers
         self._opt_state = {}  # optimizer state kept on the device
+        # ``True`` once the device parameter buffers hold the current host
+        # weights.  ``forward`` uploads them; the optimizer step uploads them
+        # defensively when they are not known to be current (for example when a
+        # model's forward did not go through this executor), so the device
+        # optimizer can never read uninitialised VRAM.
+        self._weights_current = False
         self._lock = threading.RLock()
         self._alloc_params()
 
@@ -865,6 +875,7 @@ class CudaSequentialExecutor:
             self.ext.upload(params["w"].ptr, np.ascontiguousarray(layer.W.data))
             if params["b"] is not None:
                 self.ext.upload(params["b"].ptr, np.ascontiguousarray(layer.b.data))
+        self._weights_current = True
 
     def forward(self, x, training=None):
         with self._lock:
@@ -987,6 +998,7 @@ class CudaSequentialExecutor:
                     dev.release(self.pool)
         self._opt_state = {}
         self._batch = None
+        self._weights_current = False
 
     # ----------------------------------------------------- device optimizer
     def _param_device_map(self):
@@ -1035,6 +1047,13 @@ class CudaSequentialExecutor:
             if not isinstance(grad, np.ndarray) or grad.dtype != np.float32:
                 return False
 
+        # Safety net: never let the device optimizer read uninitialised VRAM.
+        # ``forward`` uploads the weights, but a model whose forward did not go
+        # through this executor (or a host-side weight mutation since the last
+        # forward) leaves the device buffers stale, so refresh them here.
+        if not self._weights_current:
+            self._upload_params()
+
         ext = self.ext
         for name, param, grad in eligible:
             data_dev, grad_dev = mapping[id(param)]
@@ -1042,6 +1061,9 @@ class CudaSequentialExecutor:
             # trainer is honoured.
             ext.upload(grad_dev.ptr, np.ascontiguousarray(grad))
             state = self._opt_state.setdefault(name, {})
+            # If a checkpoint restored host optimizer state, seed the device
+            # state from it (once) so training resumes from the saved moments.
+            self._seed_device_state_from_host(optimizer, name, state)
             wd = optimizer.weight_decay if (optimizer.weight_decay > 0.0 and param.decay) else 0.0
             n = param.data.size
             if mode == "sgd":
@@ -1115,7 +1137,62 @@ class CudaSequentialExecutor:
             ext.download(param.data, data_dev.ptr)
             if param.mask is not None:
                 param.apply_mask()
+
+        # Register device<->host state hooks so ``state_dict()`` /
+        # ``load_state_dict()`` (checkpoints) capture and restore the
+        # GPU-resident moments without a per-step host sync.
+        optimizer._device_state_sync = lambda: self._sync_optimizer_state(optimizer)
+        optimizer._device_state_restore = (
+            lambda restored: self._restore_optimizer_state(restored)
+        )
         return True
+
+    def _seed_device_state_from_host(self, optimizer, name, state) -> None:
+        """Seed missing device state slots from a restored host state (once)."""
+        host = optimizer.state.get(name)
+        if not isinstance(host, dict) or not host:
+            return
+        for key, value in host.items():
+            if key in state:
+                continue
+            if isinstance(value, np.ndarray):
+                dev = _Dev(self.pool, value.nbytes, value.shape)
+                self.ext.upload(dev.ptr, np.ascontiguousarray(value, dtype=np.float32))
+                state[key] = dev
+            else:
+                state[key] = value
+
+    def _sync_optimizer_state(self, optimizer) -> None:
+        """Download the device optimizer state into ``optimizer.state`` (host)."""
+        with self._lock:
+            for name, state in self._opt_state.items():
+                host = optimizer.state.setdefault(name, {})
+                for key, value in state.items():
+                    if isinstance(value, _Dev):
+                        out = np.empty(value.shape, dtype=np.float32)
+                        self.ext.download(out, value.ptr)
+                        host[key] = out
+                    else:
+                        host[key] = value
+
+    def _restore_optimizer_state(self, restored: dict) -> None:
+        """Upload a restored host optimizer state to the device."""
+        with self._lock:
+            for name, host in restored.items():
+                if not isinstance(host, dict):
+                    continue
+                state = self._opt_state.setdefault(name, {})
+                for key, value in host.items():
+                    if isinstance(value, np.ndarray):
+                        dev = state.get(key)
+                        if not isinstance(dev, _Dev) or dev.shape != value.shape:
+                            dev = _Dev(self.pool, value.nbytes, value.shape)
+                            state[key] = dev
+                        self.ext.upload(
+                            dev.ptr, np.ascontiguousarray(value, dtype=np.float32)
+                        )
+                    else:
+                        state[key] = value
 
 
 __all__ = [

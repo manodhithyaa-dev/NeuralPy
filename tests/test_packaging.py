@@ -75,7 +75,7 @@ class TestPublicApi:
         assert missing_top == []
 
     def test_version_and_py_typed(self):
-        assert neuralpy.__version__ == "2.0.0rc1"
+        assert neuralpy.__version__ == "2.0.0rc2"
         package_dir = pathlib.Path(neuralpy.__file__).resolve().parent
         assert (package_dir / "py.typed").is_file()
         # importlib.resources should also see the marker inside the package.

@@ -300,6 +300,10 @@ class AutoBackend(ExecutionBackend):
         self._model_explanation = explanation
         return backend.optimizer_step_for_model(model, optimizer, eligible)
 
+    def invalidate_model_executor(self, model) -> None:
+        with _CHOICE_LOCK:
+            _MODEL_CHOICES.pop(model, None)
+
 
 def _cached_choice(model, config):
     """Return ``(backend, explanation)`` for ``model``, cached per layer count."""

@@ -198,6 +198,9 @@ class Module:
                 new = buf.astype(dtype)
                 self._buffers[name] = new
                 object.__setattr__(self, name, new)
+        # Parameter arrays were replaced, so any device-resident executor holds
+        # stale buffers.
+        self._invalidate_executor()
         return self
 
     # Convenient alias mirroring the device API.
@@ -220,7 +223,25 @@ class Module:
         return self
 
     # ----------------------------------------------------- pickle / deepcopy
-    _TRANSIENT_ATTRS = ("_model_executor_cache",)
+    _TRANSIENT_ATTRS = ("_model_executor_cache", "_executor_active")
+
+    def _invalidate_executor(self) -> None:
+        """Drop any cached device-resident executor for this module tree.
+
+        Called when host parameter storage changes out from under a device
+        executor (``astype`` replaces arrays; ``load_state_dict`` overwrites
+        values in place).  The executor is rebuilt lazily on the next forward.
+        """
+        for module in self.modules():
+            object.__setattr__(module, "_model_executor_cache", None)
+        backend = self.__dict__.get("_execution_backend")
+        if backend is not None:
+            invalidate = getattr(backend, "invalidate_model_executor", None)
+            if callable(invalidate):
+                try:
+                    invalidate(self)
+                except Exception:
+                    pass
 
     def __getstate__(self):
         state = dict(self.__dict__)
@@ -292,6 +313,8 @@ class Module:
         # loading weights (e.g. from a checkpoint or another model copy).
         for p in params.values():
             p.apply_mask()
+        # Host values changed in place; any device-resident executor is stale.
+        self._invalidate_executor()
         return self
 
     # ------------------------------------------------------- execution backend

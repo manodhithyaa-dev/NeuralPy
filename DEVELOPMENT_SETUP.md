@@ -11,7 +11,7 @@ the current test suite.
 | Python | 3.14.4 (`.venv/bin/python`) |
 | NumPy | 2.5.5 |
 | pytest | 9.2.0 |
-| NeuralPy | 2.0.0rc1, installed editable from this checkout |
+| NeuralPy | 2.0.0rc2, installed editable from this checkout |
 
 `pyproject.toml` declares `requires-python = ">=3.9"`, classifiers for Python
 3.9–3.14, and the single runtime dependency `numpy>=1.24`. CI in
@@ -148,7 +148,7 @@ sdist. The wheel likewise contains only the `neuralpy/` package, `py.typed`,
 license and metadata. `docs/PACKAGING_AND_DISTRIBUTION.md` documents the exact
 contents.
 
-`tests/test_packaging.py` verifies the version (`2.0.0rc1`), `py.typed`, public
+`tests/test_packaging.py` verifies the version (`2.0.0rc2`), `py.typed`, public
 exports, registries, `pyproject.toml` metadata (distribution name
 `neuralpy-framework`, import package `neuralpy`), required docs, example and
 benchmark syntax, and the untouched legacy Iris fixtures. Run it after changing
@@ -160,8 +160,8 @@ metadata, exports or docs.
 .venv/bin/python -m pip install ".[build]"
 .venv/bin/python -m build
 .venv/bin/python -m twine check dist/*
-# -> dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
-# -> dist/neuralpy_framework-2.0.0rc1.tar.gz
+# -> dist/neuralpy_framework-2.0.0rc2-py3-none-any.whl
+# -> dist/neuralpy_framework-2.0.0rc2.tar.gz
 ```
 
 This is optional for normal contributions. The wheel is pure Python

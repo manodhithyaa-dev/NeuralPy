@@ -210,6 +210,14 @@ class ExecutionBackend(ABC):
         """
         return None
 
+    def invalidate_model_executor(self, model) -> None:
+        """Drop any cached device-resident executor for ``model``.
+
+        Called when a model's host parameters change out from under a device
+        executor (``astype``, ``load_state_dict``).  The default is a no-op.
+        """
+        return None
+
     def close(self) -> None:
         """Release backend resources (no-op for stateless backends)."""
 

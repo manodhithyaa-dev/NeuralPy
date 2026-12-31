@@ -1,6 +1,6 @@
 # Contributing to NeuralPy
 
-NeuralPy 2.0.0rc1 is a pure-NumPy neural-network framework with an explicit
+NeuralPy 2.0.0rc2 is a pure-NumPy neural-network framework with an explicit
 `forward`/`backward` design and **no autodiff engine**. Contributions are
 welcome: bug fixes, regression tests, documentation, examples, and new
 layers/optimizers. Because the stack is small and readable, every change should

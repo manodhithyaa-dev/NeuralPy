@@ -322,6 +322,6 @@ configurations are stored in checkpoint metadata (`execution_config`).
 
 ## Top-level exports
 
-`neuralpy.__version__ == "2.0.0rc1"` and `neuralpy.__all__` re-exports all
+`neuralpy.__version__ == "2.0.0rc2"` and `neuralpy.__all__` re-exports all
 public names from the sub-packages listed above (273 names). Each sub-package
 defines its own `__all__`.

@@ -346,6 +346,33 @@ Honest interpretation:
   retains every raw sample. Re-measure on the target machine before relying on
   any specific ratio. No universal speedup is claimed.
 
+## 11. Handwriting architecture: MLP on GPU (2.0.0rc2)
+
+Measured on 2026-12-31 with `benchmarks/bench_handwriting_backends.py`; raw
+samples in `benchmarks/results/handwriting_backends.json`. The real handwriting
+dataset is not bundled, so reproducible synthetic data of the same shape is
+used; substitute the real arrays to reproduce the production run.
+
+- **Architecture:** `3072 -> 1024 -> 512 -> 256 -> 128 -> 10`, batch 128.
+- **Parity (NumPy vs CUDA, identical initial weights):** forward
+  `2.5e-06`, gradients `1.1e-07`, one optimizer step `2.8e-08`, optimizer state
+  `6.6e-06`, final parameters after 5 steps `1.1e-04`, step counters equal, all
+  parameters finite.
+- **End-to-end training** (median of 30 steps after 5 warm-up steps):
+
+| device | backend | dtype | step ms | samples/s | CPU % | GPU % | VRAM MB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| numpy | numpy | float64 | 37.83 | 3383 | 1553 | – | – |
+| cpu | native-cpu | float32 | 22.05 | 5806 | 1274 | – | – |
+| cuda | cuda | float32 | **7.85** | **16307** | 101 | 26 | 322 |
+| hybrid | hybrid | float32 | 8.96 | 14293 | 1475 | 40 | 364 |
+| auto | auto | float32 | **7.83** | **16357** | 101 | 22 | 430 |
+
+CUDA is ~4.8x faster than NumPy and ~2.8x faster than the native CPU backend on
+this workload. GPU utilisation is modest (~26%) because the model is small
+relative to the transfer cost; the speedup comes from keeping parameters,
+activations and optimizer state device-resident. `auto` matches CUDA here.
+
 ## Optional PyTorch baseline
 
 `benchmarks/bench_pytorch_baseline.py` builds the same `32 -> 256 -> 128 -> 2`
