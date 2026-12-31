@@ -1,7 +1,7 @@
 # Compatibility
 
 This document records the supported and verified environments, packaging
-details and serialization/API compatibility of NeuralPy 1.0.2. It is grounded
+details and serialization/API compatibility of NeuralPy 2.0.0rc1. It is grounded
 in `pyproject.toml`, `neuralpy/core/serialization.py`, and the release
 verification records in `audit/PYPI_RELEASE_READINESS_REPORT.md`.
 

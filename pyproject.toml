@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "neuralpy-framework"
-version = "1.0.2"
+version = "2.0.0rc1"
 description = "A lightweight, modular neural network framework built on NumPy."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -42,6 +42,12 @@ build = [
     "twine>=5.0",
     "wheel",
     "setuptools>=77.0",
+]
+native = [
+    "pybind11>=2.11",
+]
+cuda = [
+    "pybind11>=2.11",
 ]
 
 [tool.setuptools.packages.find]

@@ -45,7 +45,7 @@ def _rewrite_meta(src, dst, mutate):
 
 def test_package_imports_use_neuralpy_namespace():
     assert neuralpy.__name__ == "neuralpy"
-    assert neuralpy.__version__ == "1.0.2"
+    assert neuralpy.__version__ == "2.0.0rc1"
     package_dir = pathlib.Path(neuralpy.__file__).resolve().parent
     assert package_dir == ROOT / "neuralpy"
     assert (ROOT / "neuralpy" / "__init__.py").is_file()

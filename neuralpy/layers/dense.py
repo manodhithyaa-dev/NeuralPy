@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..backends import current_backend
+from ..backends.base import UnsupportedOperationError
 from ..core.initialization import initialize_weights
 from ..core.layer import Layer
 from ..core.parameter import Parameter
@@ -81,6 +83,16 @@ class Dense(Layer):
         if arr.shape[-1] == 0:
             raise ValueError("Dense input cannot have zero features")
         x2d = arr.reshape(-1, self.n_in)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                out = backend.dense_forward(
+                    x2d, self.W.data, self.b.data if self.use_bias else None
+                )
+                self._cache = (x2d, arr.shape)
+                return out.reshape(arr.shape[:-1] + (self.n_out,))
+            except UnsupportedOperationError:
+                pass
         # For 2-D operands ``np.dot`` takes the direct BLAS dgemm path; it is
         # substantially faster than the ``@``/matmul gufunc here, especially
         # for the large output projection, while producing identical values.
@@ -109,7 +121,23 @@ class Dense(Layer):
         g2d = grad.reshape(-1, self.n_out)
         # ``np.dot`` is the direct 2-D BLAS path (see forward).
         prod_dtype = np.result_type(x2d, g2d)
-        if self.W.grad.dtype == prod_dtype and not np.any(self.W.grad):
+        overwrite = self.W.grad.dtype == prod_dtype and not np.any(self.W.grad)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                dx = backend.dense_backward(
+                    g2d,
+                    x2d,
+                    self.W.data,
+                    self.W.grad,
+                    self.b.grad if self.use_bias else None,
+                    overwrite_weight_grad=overwrite,
+                )
+                self._cache = None
+                return dx.reshape(in_shape)
+            except UnsupportedOperationError:
+                pass
+        if overwrite:
             # The common fresh-gradient case: write the weight gradient
             # straight into the preallocated parameter buffer instead of
             # allocating a full-size temporary and adding it in a second pass.

@@ -227,6 +227,125 @@ training (330,396 rows × 117,797 classes) was not executed because a single
 full prediction matrix would require roughly 39 GB; loader equivalence,
 memory-saving shuffle and mini-dataset end-to-end checks were used instead.
 
+## 9. Native C++ CPU backend vs NumPy (Stages 1–2)
+
+Measured on 2026-12-31 with `benchmarks/bench_backends.py`; raw samples and
+machine metadata are in `benchmarks/results/native_backend.json`.
+
+- **Environment:** Python 3.14.4, NumPy 2.5.5, Linux x86_64, AMD Ryzen 7
+  7840HS (8 physical cores / 16 logical CPUs), g++ 15.2.0, OpenMP enabled,
+  NumPy-bundled OpenBLAS 0.3.34 (`scipy_cblas_dgemm64_`).
+- **Threading:** `default_cpu_threads()` detected 8 physical cores. Both the
+  native OpenMP pool and the dynamically discovered OpenBLAS pool were
+  configured to 8 threads; NumPy uses the same OpenBLAS library.
+- **Reproduce:**
+
+  ```bash
+  .venv/bin/python scripts/build_native.py   # once, with native prerequisites
+  .venv/bin/python benchmarks/bench_backends.py
+  ```
+
+Kernel timings are medians of 7 repeats after 2 warm-ups (5 repeats for the
+large Dense/softmax/CE cases). `NumPy/Native > 1` means the native backend was
+faster. Parity is `max|NumPy - Native|`; `0.00e+00` means bit-identical on that
+run.
+
+| Category | Operation | NumPy ms | Native ms | NumPy/Native | Max diff |
+| --- | --- | ---: | ---: | ---: | ---: |
+| dense | forward `64x64->32` | 0.006 | 0.006 | 1.03× | 0 |
+| dense | backward `64x64->32` | 0.013 | 0.012 | 1.12× | 0 |
+| dense | forward `256x1024->1024` | 2.423 | 2.209 | 1.10× | 0 |
+| dense | backward `256x1024->1024` | 4.341 | 3.257 | 1.33× | 0 |
+| activation | ReLU forward 1M | 0.597 | 0.518 | 1.15× | 0 |
+| activation | ReLU backward 1M | 0.813 | 0.421 | 1.93× | 0 |
+| activation | GELU forward 1M | 54.013 | 2.516 | 21.47× | 8.88e-16 |
+| activation | GELU backward 1M | 8.453 | 0.550 | 15.38× | 2.46e-15 |
+| activation | Sigmoid forward 1M | 9.307 | 0.918 | 10.14× | 2.22e-16 |
+| activation | Softmax `4096x256` | 2.661 | 0.605 | 4.40× | 1.39e-16 |
+| loss | MSE 1M | 1.420 | 0.311 | 4.56× | 8.88e-16 |
+| loss | CrossEntropy `2048x512` | 2.911 | 0.846 | 3.44× | 8.88e-16 |
+| loss | BinaryCrossEntropy 1M | 34.599 | 2.753 | 12.57× | 3.33e-16 |
+| optimizer | Adam step, 1M params | 3.377 | 1.227 | 2.75× | 0 |
+
+**End-to-end training** (`32->128->64->2` ReLU MLP, MSE, Adam(lr=1e-3),
+2 epochs, 2,048 samples, batch 64, 3 repeats): NumPy median **17.79 ms** vs
+native median **21.92 ms** (**0.81×**, i.e. native was ~23% slower for this
+small model). Final train loss was identical (`0.2979145689420439`), with
+`max|prediction diff| = 0.0` and `max|parameter diff| = 0.0`.
+
+Honest interpretation:
+
+- The large elementwise/transcendental, loss and optimizer kernels show real
+  gains because they avoid temporary arrays and use OpenMP; parity is at or
+  near machine precision.
+- Dense matmuls only slightly beat NumPy because both call the same OpenBLAS
+  dgemm and return a freshly allocated result; Python validation/wrapper
+  overhead limits small-shape gains.
+- The naive end-to-end training path can be slower for small models because
+  per-layer dispatch and validation overhead outweigh the faster kernels.
+  Native execution is therefore opt-in (`device="cpu"`/`"auto"`), not the
+  default, and no universal speedup is claimed.
+- Desktop background load and worker-pool scheduling cause run-to-run noise;
+  earlier runs of the same script showed ReLU forward varying between slower
+  and faster than NumPy. The JSON retains every raw sample. Inspect and
+  re-measure on the target machine before relying on any specific ratio.
+
+## 10. Execution backends: NumPy vs native CPU vs CUDA vs hybrid vs auto
+
+Measured on 2026-12-31 with `benchmarks/bench_execution_backends.py --repeats 5`;
+raw samples and machine metadata are in
+`benchmarks/results/execution_backends.json`.
+
+- **Environment:** Python 3.14.4, NumPy 2.5.5, Linux x86_64, AMD Ryzen 7
+  7840HS (8 physical cores / 16 logical CPUs), NVIDIA RTX 4050 Laptop GPU
+  (6141 MiB, compute capability 8.9), CUDA 13.5 toolkit, cuBLAS.
+- **What is measured:** *end-to-end* `fit` (one epoch) and `predict` on a
+  `Dense` MLP — not isolated kernels. Times are medians of 5 repeats after
+  warm-up; `x` is the speedup over NumPy (`> 1` is faster).
+- **Reproduce:**
+
+  ```bash
+  .venv/bin/python scripts/build_native.py
+  .venv/bin/python scripts/build_cuda.py --cuda-root /usr/local/cuda
+  .venv/bin/python benchmarks/bench_execution_backends.py --repeats 5
+  ```
+
+| Workload | widths | batch | dtype | numpy | cpu | cuda | hybrid | auto |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| small | 64→32→16 | 32 | f32 | 0.3 ms (1.00×) | 0.2 ms (1.29×) | 0.4 ms (0.60×) | 0.3 ms (0.79×) | 0.2 ms (1.26×) |
+| medium | 512→256→128 | 128 | f32 | 1.1 ms (1.00×) | 0.8 ms (1.34×) | 1.0 ms (1.10×) | 1.0 ms (1.07×) | 0.8 ms (1.31×) |
+| **required** | **3072→1024→512→256→128** | **128** | **f32** | **19.8 ms (1.00×)** | **17.9 ms (1.11×)** | **11.9 ms (1.66×)** | **12.1 ms (1.64×)** | **12.1 ms (1.64×)** |
+| large | 3072→1024→512→256→128 | 512 | f32 | 30.7 ms (1.00×) | 26.8 ms (1.14×) | 14.6 ms (2.11×) | 16.5 ms (1.86×) | 15.4 ms (2.00×) |
+| required_f64 | 3072→1024→512→256→128 | 128 | f64 | 38.1 ms (1.00×) | 29.9 ms (1.28×) | 38.0 ms (1.00×) | 39.5 ms (0.97×) | 29.1 ms (1.31×) |
+
+Inference (median `predict`, required workload, batch 128, f32): NumPy
+1.79 ms, native CPU 1.58 ms, CUDA 1.74 ms, hybrid 1.90 ms, auto 1.71 ms. At
+batch 512 inference is where the GPU pulls ahead: NumPy 5.66 ms, native CPU
+6.33 ms, CUDA **2.54 ms**, hybrid 2.81 ms, auto 2.53 ms.
+
+Memory (from the same run): the required workload's model has 3,835,776
+parameters. CUDA used ~64 MiB of VRAM for the device-resident executor
+(parameters + gradients + Adam moments + activations); hybrid used ~42 MiB;
+the CPU backends used host RAM only. Host RAM deltas are dominated by the
+one-time model construction (~40–90 MiB) and are noisy.
+
+Honest interpretation:
+
+- **Native CPU is consistently faster than NumPy** on these MLPs
+  (1.11–1.34×) now that it supports float32 end to end.
+- **CUDA/hybrid win on large workloads** (1.66× at the required batch 128,
+  2.11× at batch 512) because the device-resident executor keeps parameters,
+  activations and optimizer state on the GPU. They **lose on small models**
+  (0.60× for the 64→32→16 MLP) where host/device transfer dominates — which is
+  exactly why `auto` does not select the GPU there.
+- **float64 stays on the CPU.** CUDA is float32-only, so the float64 required
+  workload runs on the CPU/NumPy path (`auto` picks native CPU, 1.31×).
+- **`auto` tracks the best backend** without being told: it matches native CPU
+  for small/float64 models and CUDA for large float32 models.
+- Run-to-run noise and desktop background load affect these numbers; the JSON
+  retains every raw sample. Re-measure on the target machine before relying on
+  any specific ratio. No universal speedup is claimed.
+
 ## Optional PyTorch baseline
 
 `benchmarks/bench_pytorch_baseline.py` builds the same `32 -> 256 -> 128 -> 2`
@@ -251,7 +370,10 @@ cd /path/to/neuralpy
 .venv/bin/python benchmarks/bench_parallel.py
 .venv/bin/python benchmarks/bench_moe.py
 .venv/bin/python benchmarks/bench_pytorch_baseline.py
+.venv/bin/python benchmarks/bench_backends.py
+.venv/bin/python benchmarks/bench_execution_backends.py
 ```
 
 `bench_parallel.py` and `bench_moe.py` are standalone and also called by
-`run_all.py`; each writes a JSON report under `benchmarks/results/`.
+`run_all.py`; `bench_backends.py` is standalone because it needs the optional
+native extension. Each writes a JSON report under `benchmarks/results/`.

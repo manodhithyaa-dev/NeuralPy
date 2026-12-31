@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..backends.base import UnsupportedOperationError
 from ..core.layer import Layer
 from ..core.operations import sigmoid, softmax
 from ..utils.validation import check_finite_number, check_int
@@ -21,10 +22,24 @@ def _as_float(x, name="activation input"):
 class ReLU(Layer):
     def forward(self, x, training=None):
         arr = _as_float(x)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                out, mask = backend.relu_forward(arr)
+                self.mask = mask
+                return out
+            except UnsupportedOperationError:
+                pass
         self.mask = arr > 0
         return arr * self.mask
 
     def backward(self, grad):
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.relu_backward(grad, self.mask)
+            except UnsupportedOperationError:
+                pass
         return grad * self.mask
 
     def get_config(self):
@@ -38,10 +53,24 @@ class LeakyReLU(Layer):
 
     def forward(self, x, training=None):
         arr = _as_float(x)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                out, slope = backend.leaky_relu_forward(arr, self.alpha)
+                self.slope = slope
+                return out
+            except UnsupportedOperationError:
+                pass
         self.slope = np.where(arr > 0, 1.0, self.alpha)
         return arr * self.slope
 
     def backward(self, grad):
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.leaky_relu_backward(grad, self.slope)
+            except UnsupportedOperationError:
+                pass
         return grad * self.slope
 
     def get_config(self):
@@ -51,10 +80,23 @@ class LeakyReLU(Layer):
 class Sigmoid(Layer):
     def forward(self, x, training=None):
         arr = _as_float(x)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                self.out = backend.sigmoid_forward(arr)
+                return self.out
+            except UnsupportedOperationError:
+                pass
         self.out = sigmoid(arr)
         return self.out
 
     def backward(self, grad):
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.sigmoid_backward(grad, self.out)
+            except UnsupportedOperationError:
+                pass
         return grad * self.out * (1.0 - self.out)
 
     def get_config(self):
@@ -64,11 +106,24 @@ class Sigmoid(Layer):
 class Tanh(Layer):
     def forward(self, x, training=None):
         arr = _as_float(x)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                self.out = backend.tanh_forward(arr)
+                return self.out
+            except UnsupportedOperationError:
+                pass
         self.out = np.tanh(arr)
         return self.out
 
     def backward(self, grad):
         out = self.out
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.tanh_backward(grad, out)
+            except UnsupportedOperationError:
+                pass
         # ``grad * (1 - out**2)`` allocates two large temporaries.  Chunking
         # the same elementwise operation keeps the scratch buffer in cache and
         # avoids those full-size intermediates while preserving every value.
@@ -113,10 +168,23 @@ class Softmax(Layer):
 
     def forward(self, x, training=None):
         arr = _as_float(x)
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                self.out = backend.softmax_forward(arr, axis=self.axis)
+                return self.out
+            except UnsupportedOperationError:
+                pass
         self.out = softmax(arr, axis=self.axis)
         return self.out
 
     def backward(self, grad):
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.softmax_backward(grad, self.out, axis=self.axis)
+            except UnsupportedOperationError:
+                pass
         return self.out * (grad - np.sum(grad * self.out, axis=self.axis, keepdims=True))
 
     def get_config(self):
@@ -132,6 +200,14 @@ class GELU(Layer):
     def forward(self, x, training=None):
         arr = _as_float(x)
         self.x = arr
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                out, tanh_u = backend.gelu_forward(arr)
+                self.tanh_u = tanh_u
+                return out
+            except UnsupportedOperationError:
+                pass
         chunk = max(4096, (1 << 19) // max(8, arr.dtype.itemsize))
         if arr.flags.c_contiguous and arr.size > chunk * 2:
             # Probe the exact promotion rules of the installed NumPy release
@@ -181,6 +257,12 @@ class GELU(Layer):
     def backward(self, grad):
         x = self.x
         t = self.tanh_u
+        backend = self.execution_backend
+        if backend.prefers_native_ops:
+            try:
+                return backend.gelu_backward(grad, x, t)
+            except UnsupportedOperationError:
+                pass
         if (
             isinstance(grad, np.ndarray)
             and grad.shape == x.shape

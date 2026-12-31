@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..utils.validation import check_positive_finite
-from .base import Loss, align_regression_targets
+from .base import Loss, _native_dispatch, align_regression_targets
 
 
 class MSE(Loss):
@@ -15,6 +15,12 @@ class MSE(Loss):
 
     def __call__(self, pred, y):
         p, t = align_regression_targets(pred, y, "MSE")
+        backend, unsupported = _native_dispatch()
+        if backend is not None:
+            try:
+                return backend.mse_loss(p, t)
+            except unsupported:
+                pass
         diff = p - t
         loss = float(np.mean(diff ** 2))
         diff *= 2.0
@@ -32,6 +38,12 @@ class MAE(Loss):
 
     def __call__(self, pred, y):
         p, t = align_regression_targets(pred, y, "MAE")
+        backend, unsupported = _native_dispatch()
+        if backend is not None:
+            try:
+                return backend.mae_loss(p, t)
+            except unsupported:
+                pass
         diff = p - t
         loss = float(np.mean(np.abs(diff)))
         np.sign(diff, out=diff)
@@ -53,6 +65,12 @@ class Huber(Loss):
 
     def __call__(self, pred, y):
         p, t = align_regression_targets(pred, y, "Huber")
+        backend, unsupported = _native_dispatch()
+        if backend is not None:
+            try:
+                return backend.huber_loss(p, t, self.delta)
+            except unsupported:
+                pass
         diff = p - t
         abs_d = np.abs(diff)
         quad = abs_d <= self.delta

@@ -1,6 +1,6 @@
 # Project Structure
 
-This page maps the actual NeuralPy 1.0.2 repository layout so contributors
+This page maps the actual NeuralPy 2.0.0rc1 repository layout so contributors
 know where code, tests, examples and documentation belong. It reflects the
 source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 
@@ -18,7 +18,10 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ├── .gitignore                     # virtualenvs, caches, build outputs, checkpoints
 ├── docs/                          # Markdown guides (including this file)
 ├── neuralpy/                      # installable Python package
-├── tests/                         # pytest suite (875 tests at v1.0.2)
+├── native/cpp/                    # optional C++17 CPU engine (CMake + pybind11)
+├── native/cuda/                   # optional CUDA GPU engine (CMake + nvcc + cuBLAS)
+├── scripts/                       # optional native/CUDA build helpers
+├── tests/                         # pytest suite (997 tests at v2.0.0rc1)
 ├── examples/                      # runnable example scripts
 ├── benchmarks/                    # benchmark scripts and recorded JSON results
 ├── legacy/                        # untouched original implementation + Iris fixtures
@@ -29,15 +32,22 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 packages matching `neuralpy*`. `neuralpy/py.typed` ships as package data.
 The distribution name is `neuralpy-framework` and the import package is
 `neuralpy`. The only runtime dependency is `numpy>=1.24`; extras are `dev`
-(`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11) and `build` (`build>=1.0`,
-`twine>=5.0`, `wheel`, `setuptools>=77.0`).
+(`pytest>=7.0`, plus `tomli>=2.0` on Python < 3.11), `build` (`build>=1.0`,
+`twine>=5.0`, `wheel`, `setuptools>=77.0`) and `native` (`pybind11>=2.11`;
+optional C++ CPU engine build only).
 
 ## `neuralpy/` package tree
 
 ```text
 neuralpy/
-├── __init__.py               # re-exports 249 public names; __version__ = "1.0.2"
+├── __init__.py               # re-exports 292 public names; __version__ = "2.0.0rc1"
 ├── py.typed                  # PEP 561 marker
+├── backends/                 # config.py, base.py, numpy_backend.py,
+│                             # native_backend.py, cuda_backend.py,
+│                             # hybrid_backend.py, auto.py, memory.py,
+│                             # device.py, __init__.py
+│                             # (optional untracked _neuralpy_cpu*.so /
+│                             #  _neuralpy_cuda*.so after build)
 ├── core/                     # parameter.py, layer.py, model.py, operations.py,
 │                             # initialization.py, gradients.py, serialization.py
 ├── layers/                   # __init__.py, dense.py, activations.py, dropout.py,
@@ -121,6 +131,16 @@ neuralpy/
   `MultiprocessingBackend`, `make_backend`, `default_num_workers`,
   `DataParallelRunner`, `InferenceParallel`, `ExpertParallelExecutor`,
   `shard_indices`, plus spawn-safe functions in `worker.py`.
+- **`backends`**: `ExecutionConfig`, `ExecutionBackend`, `NumPyBackend`,
+  `NativeCPUBackend`, `CudaBackend`, `HybridBackend`, `AutoBackend`, the
+  device-resident executors, backend errors (`OutOfMemoryError`, ...), memory
+  helpers (`memory_manager`, `host_memory_info`, `cuda_memory_info`,
+  `BufferPool`), automatic selection (`select_backend`, `plan_placement`,
+  `estimate_layer_bytes`), device capability/resolution helpers
+  (`device_capabilities`, `get_backend`/`resolve_backend`,
+  `available_devices`, `list_devices`, `normalize_device`), backend contexts
+  (`use_backend`/`backend_context`, `current_backend`) and native/CUDA status
+  helpers. Default remains NumPy; the C++ CPU and CUDA engines are opt-in.
 - **`profiling`**: `TimingResult`, `time_function`, `benchmark_*`,
   `snapshot_model_state`/`restore_model_state`, `parameter_memory`,
   `buffer_memory`, `gradient_memory`, `optimizer_state_memory`,
@@ -143,19 +163,19 @@ build on core; architectures, training, parallel, profiling and data compose
 them. There is no autodiff engine: every backward pass is hand-written.
 
 The top-level `neuralpy/__init__.py` imports and re-exports public symbols
-from all subpackages and defines `__all__` (249 names at 1.0.2). Each subpackage
-defines its own `__all__`; `tests/test_packaging.py` asserts names are unique,
-importable, and also present at the top level.
+from all subpackages and defines `__all__` (292 names at 2.0.0rc1).
+Each subpackage defines its own `__all__`; `tests/test_packaging.py` asserts
+names are unique, importable, and also present at the top level.
 
 ## `tests/`, `examples/`, `benchmarks/`, `legacy/`, `audit/`, `docs/`
 
 - `tests/`: `conftest.py` plus `test_core.py`, `test_layers.py`,
   `test_losses_optimizers.py`, `test_architectures.py`, `test_moe.py`,
   `test_training.py`, `test_data.py`, `test_parallel.py`, `test_profiling.py`,
-  `test_utils.py`, `test_packaging.py`, `test_audit_regressions.py`,
-  `test_remediation_regressions.py`, `test_integration_remediation.py`,
-  `test_final_remediation.py`, `test_optimization_regressions.py` and
-  `test_rebranding.py`. See
+  `test_utils.py`, `test_packaging.py`, `test_backends.py`,
+  `test_audit_regressions.py`, `test_remediation_regressions.py`,
+  `test_integration_remediation.py`, `test_final_remediation.py`,
+  `test_optimization_regressions.py` and `test_rebranding.py`. See
   [TESTING_GUIDE.md](TESTING_GUIDE.md).
 - `examples/`: eight scripts (`classification_mlp.py`, `regression_mlp.py`,
   `cnn_demo.py`, `autoencoder_vae.py`, `moe_demo.py`, `parallel_training.py`,
@@ -163,8 +183,11 @@ importable, and also present at the top level.
   and a `__main__` guard (checked by `test_packaging.py`).
 - `benchmarks/`: `common.py`, `bench_moe.py`, `bench_parallel.py`,
   `bench_pytorch_baseline.py` (skips without PyTorch), `run_all.py`,
-  `bench_optimization.py`, and JSON reports under `results/` (including the
-  immutable `optimization_baseline.json` and `optimization_final.json`).
+  `bench_optimization.py`, `bench_backends.py` (optional native vs NumPy),
+  `bench_execution_backends.py` (NumPy/native/CUDA/hybrid/auto), and
+  JSON reports under `results/` (including the immutable
+  `optimization_baseline.json`, `optimization_final.json`,
+  `native_backend.json` and `execution_backends.json`).
 - `legacy/`: untouched `neural_network.py` and `main.py` plus `iris_model.npz`
   and `iris_preprocessing.npz`. Tests assert the legacy scripts do not import
   `neuralpy` and that `NeuralNetwork` reproduces the legacy Iris logits.

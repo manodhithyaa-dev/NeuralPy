@@ -41,20 +41,19 @@ you can use it directly:
 
 ```bash
 .venv/bin/python -c "import neuralpy; print(neuralpy.__version__)"
-# 1.0.2
+# 2.0.0rc1
 ```
 
-### From TestPyPI (current 1.0.2 release)
+### From TestPyPI (current 2.0.0rc1 release candidate)
 
-NeuralPy `1.0.2` is published on TestPyPI. Production PyPI publication is
-disabled for this release, so pin the version and resolve NumPy from production
-PyPI:
+NeuralPy `2.0.0rc1` is published on TestPyPI. Production PyPI publication is
+disabled, so pin the version and resolve NumPy from production PyPI:
 
 ```bash
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==1.0.2
+  neuralpy-framework==2.0.0rc1
 ```
 
 The distribution name is `neuralpy-framework`; the import name remains
@@ -66,7 +65,7 @@ troubleshooting.
 ```bash
 python -m pip install ".[build]"
 python -m build
-pip install dist/neuralpy_framework-1.0.2-py3-none-any.whl
+pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
 ```
 
 The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
@@ -78,8 +77,8 @@ The wheel is pure Python (`py3-none-any`) and includes `py.typed` and the MIT
 import numpy as np
 import neuralpy as nf
 
-print(nf.__version__)   # 1.0.2
-print(len(nf.__all__))  # 249 public names
+print(nf.__version__)   # 2.0.0rc1
+print(len(nf.__all__))  # 292 public names
 ```
 
 ---

@@ -212,7 +212,7 @@ class Optimizer:
                 )
 
     # ----------------------------------------------------------------- step
-    def step(self, target):
+    def step(self, target, *, backend=None):
         """Apply one optimization step to all parameters reachable from ``target``."""
         # Validate every gradient shape before mutating any parameter or state
         # so a malformed gradient cannot leave the model partially updated.
@@ -226,6 +226,20 @@ class Optimizer:
             if g.shape != p.shape:
                 raise ValueError(f"gradient shape {g.shape} does not match parameter '{name}' shape {p.shape}")
             eligible.append((name, p, g))
+        resolved_backend = backend
+        if resolved_backend is None:
+            resolved_backend = getattr(target, "execution_backend", None)
+        if resolved_backend is None:
+            from ..backends import current_backend
+
+            resolved_backend = current_backend()
+        elif isinstance(resolved_backend, (str, dict)):
+            from ..backends import get_backend
+
+            resolved_backend = get_backend(resolved_backend)
+        if getattr(resolved_backend, "prefers_native_ops", False):
+            if resolved_backend.optimizer_step_for_model(target, self, eligible):
+                return self
         for name, p, g in eligible:
             if self._coupled_weight_decay and self.weight_decay > 0.0 and p.decay:
                 decay_grad = np.multiply(p.data, self.weight_decay)

@@ -40,6 +40,7 @@ class Module:
         object.__setattr__(self, "_training", False)
         object.__setattr__(self, "_rng", None)
         object.__setattr__(self, "name", "")
+        object.__setattr__(self, "_execution_backend", None)
 
     # ------------------------------------------------------------------ attrs
     def __setattr__(self, key, value):
@@ -53,6 +54,9 @@ class Module:
                 del params[key]
             if isinstance(value, Module):
                 mods[key] = value
+                parent_backend = self.__dict__.get("_execution_backend")
+                if parent_backend is not None:
+                    value._bind_backend(parent_backend)
             elif key in mods:
                 del mods[key]
             if bufs is not None and key in bufs:
@@ -162,6 +166,71 @@ class Module:
         for p in self.parameters():
             p.zero_grad()
 
+    def astype(self, dtype) -> "Module":
+        """Cast all parameters and floating buffers to ``dtype`` in place.
+
+        Enables genuine float32 execution end to end (parameters, gradients,
+        buffers and therefore the native/CUDA kernels all run in the requested
+        precision).  Returns ``self`` for chaining.
+        """
+        dtype = np.dtype(dtype)
+        if not np.issubdtype(dtype, np.floating):
+            raise TypeError(f"Module dtype must be floating point, got {dtype}")
+        backend = self.__dict__.get("_execution_backend")
+        if (
+            dtype == np.dtype(np.float64)
+            and backend is not None
+            and getattr(backend, "device", None) in ("cuda", "hybrid")
+        ):
+            import warnings
+
+            warnings.warn(
+                "CUDA/hybrid execution is float32-only; float64 parameters will "
+                "run on the CPU/NumPy path. Use model.astype(np.float32) to keep "
+                "execution on the GPU.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        for p in self.parameters():
+            p.astype(dtype)
+        for name, buf in self._buffers.items():
+            if isinstance(buf, np.ndarray) and np.issubdtype(buf.dtype, np.floating):
+                new = buf.astype(dtype)
+                self._buffers[name] = new
+                object.__setattr__(self, name, new)
+        return self
+
+    # Convenient alias mirroring the device API.
+    def to_dtype(self, dtype) -> "Module":
+        return self.astype(dtype)
+
+    def _maybe_cast_for_backend(self) -> "Module":
+        """Cast float64 parameters to float32 when a GPU backend is bound.
+
+        The CUDA/hybrid kernels are float32-only; casting on ``to("cuda")`` /
+        ``device="cuda"`` keeps GPU execution genuine instead of silently
+        falling back to the CPU.  NumPy and native CPU keep the model dtype.
+        """
+        backend = self.__dict__.get("_execution_backend")
+        if backend is None:
+            return self
+        if getattr(backend, "device", None) in ("cuda", "hybrid"):
+            if any(p.data.dtype == np.float64 for p in self.parameters()):
+                self.astype(np.float32)
+        return self
+
+    # ----------------------------------------------------- pickle / deepcopy
+    _TRANSIENT_ATTRS = ("_model_executor_cache",)
+
+    def __getstate__(self):
+        state = dict(self.__dict__)
+        for key in self._TRANSIENT_ATTRS:
+            state.pop(key, None)
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+
     def count_params(self, trainable_only: bool = True) -> int:
         total = 0
         for p in self.parameters():
@@ -225,6 +294,86 @@ class Module:
             p.apply_mask()
         return self
 
+    # ------------------------------------------------------- execution backend
+    @property
+    def execution_backend(self):
+        """Return the explicitly configured backend or the active context backend."""
+        backend = self.__dict__.get("_execution_backend")
+        if backend is not None:
+            return backend
+        from ..backends.device import current_backend
+
+        return current_backend()
+
+    # Convenient read-only alias.
+    @property
+    def backend(self):
+        return self.execution_backend
+
+    @property
+    def execution_config(self):
+        return self.execution_backend.config
+
+    @property
+    def device(self):
+        """Requested device name for this module (e.g. ``"numpy"`` or ``"cpu"``)."""
+        return self.execution_config.device
+
+    def _bind_backend(self, backend):
+        object.__setattr__(self, "_execution_backend", backend)
+        for child in self._modules.values():
+            child._bind_backend(backend)
+        return self
+
+    def set_backend(self, backend):
+        """Attach an execution backend to this module and all submodules.
+
+        ``backend`` may be a backend instance, a device string, an
+        :class:`~neuralpy.backends.ExecutionConfig`, or a config dict.
+        """
+        from ..backends.base import ExecutionBackend
+        from ..backends.device import get_backend
+
+        if isinstance(backend, ExecutionBackend):
+            resolved = backend
+        else:
+            resolved = get_backend(backend)
+        return self._bind_backend(resolved)
+
+    def set_device(self, device, **config_overrides):
+        """Select a device for this module tree, optionally overriding config fields."""
+        from dataclasses import replace
+
+        from ..backends import ExecutionConfig, get_backend, normalize_device
+
+        existing = self.__dict__.get("_execution_backend")
+        base = existing.config if existing is not None else ExecutionConfig()
+        device = normalize_device(device)
+        if config_overrides:
+            cfg = replace(base, device=device, **config_overrides)
+        else:
+            cfg = base.with_device(device)
+        self._bind_backend(get_backend(cfg))
+        return self._maybe_cast_for_backend()
+
+    def to(self, device, **config_overrides):
+        """Alias for :meth:`set_device`."""
+        return self.set_device(device, **config_overrides)
+
+    def execution_summary(self) -> dict:
+        """Return backend/device details for this module."""
+        return self.execution_backend.execution_summary()
+
+    def _backend_scope(self):
+        from contextlib import nullcontext
+
+        backend = self.__dict__.get("_execution_backend")
+        if backend is None:
+            return nullcontext()
+        from ..backends.device import use_backend
+
+        return use_backend(backend)
+
     # ----------------------------------------------------------- train / eval
     @property
     def training(self) -> bool:
@@ -273,7 +422,13 @@ class Module:
         raise NotImplementedError(f"{type(self).__name__} does not implement forward()")
 
     def __call__(self, *args, training=None, **kwargs):
-        return self.forward(*args, training=training, **kwargs)
+        backend = self.__dict__.get("_execution_backend")
+        if backend is None:
+            return self.forward(*args, training=training, **kwargs)
+        from ..backends.device import use_backend
+
+        with use_backend(backend):
+            return self.forward(*args, training=training, **kwargs)
 
     def backward(self, grad):
         raise NotImplementedError(f"{type(self).__name__} does not implement backward()")
@@ -307,6 +462,9 @@ class ModuleList(Module):
         if not isinstance(module, Module):
             raise TypeError(f"ModuleList only accepts Module instances, got {type(module).__name__}")
         self._modules[str(len(self._modules))] = module
+        backend = self.__dict__.get("_execution_backend")
+        if backend is not None:
+            module._bind_backend(backend)
 
     def extend(self, modules) -> None:
         for m in modules:
@@ -341,6 +499,9 @@ class ModuleList(Module):
         if not 0 <= idx < n:
             raise IndexError("ModuleList index out of range")
         self._modules[str(idx)] = module
+        backend = self.__dict__.get("_execution_backend")
+        if backend is not None:
+            module._bind_backend(backend)
 
     def __len__(self) -> int:
         return len(self._modules)

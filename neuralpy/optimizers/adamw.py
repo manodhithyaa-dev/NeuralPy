@@ -25,10 +25,10 @@ class AdamW(Adam):
     ):
         super().__init__(lr=lr, betas=betas, eps=eps, weight_decay=weight_decay, amsgrad=amsgrad)
 
-    def step(self, target):
+    def step(self, target, *, backend=None):
         # Ensure the decoupled flag is respected even if a subclass toggles it.
         self._coupled_weight_decay = False
-        return super().step(target)
+        return super().step(target, backend=backend)
 
     def _update(self, name, param, grad, state):
         factor = 1.0

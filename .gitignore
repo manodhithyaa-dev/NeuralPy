@@ -21,6 +21,18 @@ dist/
 .eggs/
 *.egg
 
+# Optional native C++ extension build artifacts
+native/cpp/build/
+neuralpy/backends/_neuralpy_cpu*.so
+neuralpy/backends/_neuralpy_cpu*.pyd
+neuralpy/backends/_neuralpy_cpu*.dylib
+
+# Optional CUDA extension build artifacts
+native/cuda/build/
+neuralpy/backends/_neuralpy_cuda*.so
+neuralpy/backends/_neuralpy_cuda*.pyd
+neuralpy/backends/_neuralpy_cuda*.dylib
+
 # Local training / profiling outputs
 checkpoints/
 checkpoint-*.npz

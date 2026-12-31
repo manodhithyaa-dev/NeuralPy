@@ -1,8 +1,8 @@
 # NeuralPy Usage Guide
 
-**Version:** 1.0.2 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 1.24.0–2.6.0 across the compatibility matrix) · **License:** MIT
+**Version:** 2.0.0rc1 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 1.24.0–2.6.0 across the compatibility matrix) · **License:** MIT
 
-This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
+This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 292 public exports.
 
 > **Source of truth.** This guide is written against the package source in `neuralpy/`. Where other documentation disagrees (for example on callback types, `MemoryTracker` arguments, `register_loss` aliases, benchmark defaults or `Normalizer.inverse_transform`), the source and this guide take precedence.
 
@@ -32,7 +32,7 @@ This is the complete, standalone usage manual for NeuralPy. It covers installati
 20. [Runnable examples](#20-runnable-examples)
 21. [Known limitations](#21-known-limitations)
 22. [Troubleshooting and FAQ](#22-troubleshooting-and-faq)
-23. [Complete public API index (249 exports)](#23-complete-public-api-index-249-exports)
+23. [Complete public API index (273 exports)](#23-complete-public-api-index-273-exports)
 24. [Companion documentation](#24-companion-documentation)
 
 ---
@@ -75,8 +75,8 @@ The repository also ships a pre-created environment. If you use it, replace `pyt
 ```bash
 pip install .                          # wheel-style install from source
 pip install ".[dev,build]"             # pytest + build/wheel/setuptools
-python -m build                        # dist/neuralpy_framework-1.0.2-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy_framework-1.0.2-py3-none-any.whl
+python -m build                        # dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl
 ```
 
 | Extra | Installs | Purpose |
@@ -86,15 +86,15 @@ pip install dist/neuralpy_framework-1.0.2-py3-none-any.whl
 
 The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel or the minimal source distribution; use a repository checkout to run the legacy scripts and fixtures. The distribution name is `neuralpy-framework`; the import name remains `neuralpy`.
 
-### From TestPyPI (current 1.0.2 release)
+### From TestPyPI (current 2.0.0rc1 release candidate)
 
-Version `1.0.2` is published and verified on TestPyPI; production PyPI publication is disabled for this release. Install the pinned release while resolving NumPy from production PyPI:
+Version `2.0.0rc1` is published and verified on TestPyPI; production PyPI publication is disabled. Install the pinned release while resolving NumPy from production PyPI:
 
 ```bash
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==1.0.2
+  neuralpy-framework==2.0.0rc1
 ```
 
 See [docs/INSTALLATION.md](docs/INSTALLATION.md) for details and verification.
@@ -109,8 +109,8 @@ from neuralpy.optimizers import Adam
 from neuralpy.losses import CrossEntropy
 from neuralpy.architectures import MLP, SparseMoE
 
-print(nf.__version__)   # 1.0.2
-print(len(nf.__all__))  # 249 public exports
+print(nf.__version__)   # 2.0.0rc1
+print(len(nf.__all__))  # 292 public exports
 ```
 
 Sub-packages have their own `__all__`: `neuralpy.core`, `layers`, `losses`, `optimizers`, `architectures`, `moe`, `training`, `parallel`, `data`, `profiling`, `utils`. Nearly every public name is also re-exported at the top level.
@@ -2022,9 +2022,9 @@ The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or 
 
 ---
 
-## 23. Complete public API index (249 exports)
+## 23. Complete public API index (273 exports)
 
-`neuralpy.__all__` contains 249 names: `__version__` plus 248 names re-exported from the sub-packages below. Every name listed is available both from its sub-package and at the top level (`import neuralpy as nf; nf.<name>`).
+`neuralpy.__all__` contains 273 names: `__version__` plus 272 names re-exported from the sub-packages below. Every name listed is available both from its sub-package and at the top level (`import neuralpy as nf; nf.<name>`).
 
 ### `neuralpy.core` — 42 names
 
@@ -2058,6 +2058,10 @@ The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or 
 
 `Backend`, `SequentialBackend`, `ThreadBackend`, `MultiprocessingBackend`, `make_backend`, `default_num_workers`, `DataParallelRunner`, `InferenceParallel`, `ExpertParallelExecutor`, `shard_indices`.
 
+### `neuralpy.backends` — 24 names
+
+`ExecutionBackend`, `ExecutionConfig`, `NumPyBackend`, `NativeCPUBackend`, `CudaBackend`, `HybridBackend`, `AutoBackend`, `CudaSequentialExecutor`, `HybridSequentialExecutor`, `BackendError`, `BackendUnavailableError`, `DeviceUnavailableError`, `NativeExtensionError`, `UnsupportedOperationError`, `OutOfMemoryError`, `MemoryInfo`, `MemoryManager`, `BufferPool`, `VALID_DEVICES`, `available_devices`, `backend_context`, `clear_cuda_cache`, `clear_native_cache`, `cuda_available`, `cuda_extension`, `cuda_memory_info`, `cuda_status`, `current_backend`, `default_cpu_threads`, `device_capabilities`, `estimate_layer_bytes`, `get_backend`, `get_default_backend`, `host_memory_info`, `list_devices`, `memory_manager`, `native_available`, `native_status`, `normalize_device`, `plan_placement`, `resolve_backend`, `select_backend`, `use_backend`.
+
 ### `neuralpy.data` — 18 names
 
 `Dataset`, `ArrayDataset`, `Subset`, `CSVDataset`, `load_csv`, `DataLoader`, `StandardScaler`, `MinMaxScaler`, `LabelEncoder`, `OneHotEncoder`, `Normalizer`, `compute_class_weights`, `train_test_split`, `random_horizontal_flip`, `random_translate`, `gaussian_noise`, `mixup`, `augment_batch`.
@@ -2082,11 +2086,12 @@ The model output must be `(N, C)` raw logits and labels integer in `[0, C)` (or 
 | `neuralpy.moe` | 29 |
 | `neuralpy.training` | 31 |
 | `neuralpy.parallel` | 10 |
+| `neuralpy.backends` | 24 |
 | `neuralpy.data` | 18 |
 | `neuralpy.profiling` | 18 |
 | `neuralpy.utils` | 24 |
 | `__version__` | 1 |
-| **Total `neuralpy.__all__`** | **249** |
+| **Total `neuralpy.__all__`** | **273** |
 
 ---
 

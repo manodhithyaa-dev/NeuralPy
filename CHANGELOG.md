@@ -17,6 +17,57 @@ as `neuralpy.__version__`.
 - Dense fast-path regression tests now use dtype-appropriate tolerances where
   `np.dot` and `@` can select different BLAS layouts for non-contiguous views.
 
+## [2.0.0rc1] — 2026-12-31
+
+First NeuralPy 2.x release candidate. It adds a pluggable execution-backend
+architecture with optional native CPU and CUDA engines while preserving every
+existing public API, default NumPy behaviour and the `.npz` serialization /
+checkpoint format. Published to **TestPyPI** as
+`neuralpy-framework==2.0.0rc1`; production PyPI publication is intentionally
+disabled. The `[1.0.2]`, `[1.0.1]` and `[1.0.0]` entries below are retained as
+historical records.
+
+### Added
+
+- **Execution backends** (`neuralpy/backends/`): an `ExecutionBackend` protocol
+  with `numpy` (reference), `cpu` (native C++), `cuda` (GPU), `hybrid`
+  (layer-level CPU/GPU placement) and `auto` (capability-aware selection)
+  devices, plus `ExecutionConfig`, device detection/resolution helpers and
+  `use_backend`/`current_backend` contexts.
+- **Native C++ CPU engine** (`native/cpp/`, `scripts/build_native.py`):
+  templated **float32 and float64** dense/activation/loss/optimizer kernels with
+  OpenBLAS `sgemm`/`dgemm` dispatch and OpenMP parallelism.
+- **CUDA GPU engine** (`native/cuda/`, `scripts/build_cuda.py`): genuine GPU
+  execution via cuBLAS and CUDA kernels, with a device-resident sequential
+  executor that keeps parameters, activations and optimizer state on the GPU.
+- **Hybrid execution** (`neuralpy/backends/hybrid_backend.py`): VRAM-budgeted
+  layer-level placement with boundary-only host/device transfers.
+- **Automatic selection** (`neuralpy/backends/auto.py`): chooses among NumPy,
+  native CPU, CUDA and hybrid from real capabilities and the workload, with a
+  human-readable explanation.
+- **Memory management** (`neuralpy/backends/memory.py`): host/device memory
+  introspection, reusable buffer pools, pressure detection and a clear
+  `OutOfMemoryError`.
+- `Module.astype`/`to_dtype` and `Parameter.astype` for end-to-end float32.
+- New tests (`test_backends.py`, `test_cuda_backend.py`, `test_hybrid_backend.py`,
+  `test_memory.py`), benchmarks (`bench_execution_backends.py`) and docs
+  (`docs/backends.md`).
+
+### Changed
+
+- `device="cuda"`/`"hybrid"`/`"auto"` now resolve to real backends (previously
+  `cuda`/`hybrid` raised `DeviceUnavailableError`).
+- `device_capabilities()` reports real CUDA/hybrid availability.
+- Optimizer steps route through `optimizer_step_for_model` so device-resident
+  executors can keep optimizer state on the GPU.
+
+### Notes
+
+- The base install remains NumPy-only (`py3-none-any`); the native CPU and CUDA
+  engines are opt-in and never required by `pip install`.
+- CUDA/hybrid are float32-only; float64 tensors on a GPU backend fall back to
+  the CPU/NumPy path with a warning.
+
 ## [1.0.2] — 2026-12-31
 
 Performance-focused patch release on top of `1.0.1`. It preserves every public

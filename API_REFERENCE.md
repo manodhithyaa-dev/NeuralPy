@@ -1,7 +1,7 @@
 # NeuralPy API Reference
 
 All names listed below are importable from the top-level `neuralpy` package
-(`import neuralpy as nf`) and from their sub-package. Version: `1.0.2`.
+(`import neuralpy as nf`) and from their sub-package. Version: `2.0.0rc1`.
 
 This is the task-level reference. For per-parameter details and edge cases see
 the exhaustive [docs/api_reference.md](docs/api_reference.md), the
@@ -228,6 +228,6 @@ See [docs/PARALLEL_PROCESSING.md](docs/PARALLEL_PROCESSING.md) and
 
 ## Top-level metadata
 
-- `neuralpy.__version__ == "1.0.2"`
-- `neuralpy.__all__` — 249 public names.
+- `neuralpy.__version__ == "2.0.0rc1"`
+- `neuralpy.__all__` — 292 public names.
 - `neuralpy.py.typed` — PEP 561 marker shipped in the wheel.

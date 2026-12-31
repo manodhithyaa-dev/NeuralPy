@@ -7,7 +7,7 @@ files under `audit/evidence/`.
 
 ## The suite
 
-* Tests live in `tests/` (18 files: 17 test modules plus `conftest.py`).
+* Tests live in `tests/` (22 files: 21 test modules plus `conftest.py`).
 * Baseline before the audit's regression additions: **487 passed**; after the
   audit's regression tests were added: **720 passed**
   (`audit/BUG_AUDIT_REPORT.md`). The current working tree runs
@@ -21,6 +21,12 @@ files under `audit/evidence/`.
   **875 passed** locally, adding 45 optimization regression tests in
   `tests/test_optimization_regressions.py`; the 792-test and 830-test figures
   are retained as the historical v1.0.0 and v1.0.1 results.
+* The NeuralPy 2.x execution work adds `tests/test_backends.py` (native/CUDA
+  parity, float32/float64, device resolution), `tests/test_cuda_backend.py`,
+  `tests/test_hybrid_backend.py` (placement, parity, auto selection) and
+  `tests/test_memory.py`, bringing the local total to **997 passed**
+  (Python 3.14.4 / NumPy 2.5.5). The CUDA/hybrid tests skip automatically when
+  the CUDA extension is not built.
 * `pytest` configuration: `testpaths = ["tests"]`,
   `filterwarnings = ["error::DeprecationWarning"]` (`pyproject.toml`).
 

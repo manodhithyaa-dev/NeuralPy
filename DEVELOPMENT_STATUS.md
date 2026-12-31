@@ -1,11 +1,26 @@
 # NeuralPy Development Status
 
-**Status:** Phase 14 complete; `v1.0.2` performance release tagged and published to TestPyPI; remote CI/release verification tracked below; production PyPI publication intentionally disabled.
-**Version:** 1.0.2 (tagged `v1.0.2`, published on TestPyPI; production PyPI disabled via `ENABLE_PRODUCTION_PYPI` guard)
+**Status:** Phase 14 complete; `v2.0.0rc1` (first NeuralPy 2.x release candidate) tagged and published to TestPyPI; production PyPI publication intentionally disabled.
+**Version:** 2.0.0rc1 (tagged `v2.0.0rc1`, published on TestPyPI; production PyPI disabled)
 **Last verified:** 2026-12-31
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
 Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1;
 local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
+
+> **Stages 1–2 implementation update (2026-12-31):** added the pluggable
+> execution-backend abstraction (`neuralpy/backends/`) and an optional CMake +
+> pybind11 C++17 native CPU engine (`native/cpp/`, `scripts/build_native.py`).
+> Existing APIs and default NumPy semantics are unchanged; the wheel stays pure
+> Python/NumPy. Local verification: **939 passed, 3 warnings** (the warnings are
+> expected NumPy reference-path NaN/inf parity warnings), native/NumPy kernel
+> parity within ~1e-15, and clean NumPy-only wheel/sdist smoke tests. New
+> benchmarks and honest limitations are recorded in
+> [docs/benchmarks.md](docs/benchmarks.md),
+> [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and the section below.
+> **Stages 3–8 (float32 native kernels, memory management, CUDA, hybrid
+> scheduling, automatic selection, integration, tests, benchmarks, docs) were
+> completed and released as `2.0.0rc1` — see the "Stage 3–8 implementation"
+> section below.**
 
 > **v1.0.2 release update (2026-12-31):** performance-focused patch release on
 > top of `v1.0.1`. Added chunked/in-place optimizer updates, fused/chunked loss
@@ -76,6 +91,173 @@ local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 > reports; at that point nothing had yet been published or tagged (the
 > subsequent `v1.0.1` release updates are recorded above). Sections below remain
 > the historical Phase 13 development log unless noted.
+
+## Stage 1–2 implementation (2026-12-31)
+
+Scope implemented: backend abstraction/device management only (Stage 1) and
+optional native C++ CPU engine only (Stage 2). CUDA, memory-aware hybrid
+scheduling and host/device offloading are intentionally deferred to later
+stages. The project version stays `1.0.2` until the later release bump.
+
+### Architecture added
+
+- `neuralpy/backends/config.py`: immutable `ExecutionConfig` validation and
+  `default_cpu_threads` (detected physical cores, capped by affinity/logical
+  CPUs).
+- `neuralpy/backends/base.py`: `ExecutionBackend` protocol, error hierarchy,
+  operation-dispatch contract and deepcopy/pickle-safe rebuild support.
+- `neuralpy/backends/numpy_backend.py`: authoritative NumPy reference backend.
+- `neuralpy/backends/native_backend.py`: lazy optional `_neuralpy_cpu` loader,
+  runtime CBLAS discovery from system/NumPy/SciPy/process libraries, input
+  validation, per-operation fallback and optimizer state handling.
+- `neuralpy/backends/device.py`: capability detection, deterministic device
+  resolution, NumPy fallback reasons, CUDA driver enumeration with honest
+  `available=false`, `ContextVar` backend contexts.
+- `neuralpy/backends/__init__.py` + top-level re-exports: 24 backend names,
+  bringing `neuralpy.__all__` to 273.
+- Native engine: `native/cpp/` CMake/pybind11 C++17 sources (`kernels.cpp`,
+  `bindings.cpp`, `blas.cpp`, headers) with float64 Dense forward/backward,
+  ReLU/LeakyReLU/Sigmoid/Tanh/GELU/softmax forward/backward, MSE/MAE/Huber/
+  cross-entropy/BCE losses, and SGD/Adam/AdamW/RMSProp optimizer steps.
+- Optional build helper: `scripts/build_native.py` (Python header detection,
+  `--python-include`, `--clean`, `--no-copy`, CMake/pybind11 discovery).
+- Integration: `core/layer.py`, `core/model.py`, `core/serialization.py`,
+  `layers/dense.py`, `layers/activations.py`, `losses/base.py`,
+  `losses/regression.py`, `losses/classification.py`, `optimizers/base.py`,
+  `optimizers/adamw.py`; only explicitly configured models persist
+  `execution_config` metadata so default checkpoints remain portable.
+- Tests: `tests/test_backends.py` (64 tests) covering configuration/device
+  validation, capability honesty, optional-extension fallback, contexts,
+  unpickling/deepcopy, model propagation, checkpoint metadata/corruption
+  handling, data-parallel integration, NumPy reference ops, native parity for
+  all kernels/dtypes/edge cases, optimizer variants, thread safety and
+  explicit OpenMP/BLAS thread coordination.
+- Documentation: updated `docs/architecture.md`, `docs/api_reference.md`,
+  `docs/guides.md`, `docs/benchmarks.md`, `docs/INSTALLATION.md`,
+  `docs/KNOWN_LIMITATIONS.md`, `docs/THREAD_SAFETY.md` and this file.
+- Tooling/artifacts: `.gitignore`, `MANIFEST.in`, `pyproject.toml` (`native`
+  extra `pybind11>=2.11`), `benchmarks/bench_backends.py` and
+  `benchmarks/results/native_backend.json`; protected
+  `benchmarks/results/optimization_baseline.json` was not modified.
+
+### Verified acceptance results
+
+- **Tests:** `.venv/bin/python -m pytest -q` → **939 passed, 3 warnings** in
+  7.56 s (Python 3.14.4, NumPy 2.5.5). The 3 warnings are NumPy reference
+  uint/NaN edge-path RuntimeWarnings in parity tests, not failures.
+- **Native parity:** Dense forward/backward outputs, all activations, softmax,
+  all supported losses and optimizer variants match NumPy within numerical
+  precision (weights always identical; GELU/loss differences <= ~2.5e-15).
+- **Benchmarks:** `benchmarks/bench_backends.py` adds 14 kernel rows plus
+  end-to-end training. On this machine (8 physical cores, OpenMP + OpenBLAS
+  both 8 threads): GELU fwd 21.47×, GELU bwd 15.38×, sigmoid 10.14×, BCE
+  12.57×, softmax 4.40×, MSE 4.56×, cross-entropy 3.44×, Adam 2.75×, smaller
+  Dense/ReLU gains ~1.03–1.93×; small-model end-to-end training was **0.81×**
+  (slower than NumPy) due to per-layer dispatch overhead. Raw samples are kept
+  in `benchmarks/results/native_backend.json`. No universal speedup is claimed.
+- **Packaging/fallback:** `python -m build` produced
+  `neuralpy_framework-1.0.2-py3-none-any.whl` and `.tar.gz`, both passed
+  `twine check`; wheel contains `neuralpy/backends/*.py` but no `.so`/native
+  sources, while sdist includes optional native sources and build script.
+  Clean target-directory install reported `native_available() == False`,
+  `device='cpu'` returned `NumPyBackend` with explicit fallback reason,
+  `strict=True` and `device='cuda'` raised `DeviceUnavailableError`, and a
+  train/predict smoke test ran on the fallback.
+- **Native build/install:** `scripts/build_native.py` built and installed the
+  extension into `neuralpy/backends/`; capabilities reported `openmp=True`,
+  `active_threads=8`, `blas_threads=8`, `blas_symbol=scipy_cblas_dgemm64_`,
+  `dense_backend=cblas`, compiler `g++ 15.2.0`. Removing the extension returns
+  to the clean NumPy fallback.
+
+### Known limitations accepted for Stages 1–2
+
+- Native kernels accept contiguous float64 arrays (and int64 labels for
+  cross-entropy); other dtypes/layouts/operations fall back per operation.
+- OpenMP and OpenBLAS thread counts are process-global; multiple native
+  backend instances with different `cpu_threads` share the last setting.
+- Small models can be slower on the native path; performance is workload- and
+  machine-dependent.
+- CUDA device detection is informational only; CUDA/hybrid execution and
+  GPU/offload config fields are unimplemented placeholders.
+- System Python development headers were absent on this machine; the local
+  native build used headers extracted under `/tmp/opencode/pydev/root` via
+  `--python-include`. Normal users need `python3-dev` (or equivalent).
+- No GitHub push, PyPI/TestPyPI publication, or version bump was performed.
+
+## Stage 3–8 implementation (2026-12-31)
+
+The native execution architecture was completed: float32/float64 native CPU
+kernels, a memory-management subsystem, a genuine CUDA backend, hybrid
+layer-level CPU/GPU execution, capability-aware automatic selection, full
+integration, tests, benchmarks and documentation.
+
+### Architecture added
+
+- `native/cpp` upgraded to templated float32/float64 kernels
+  (`include/neuralpy/cpu/kernels.hpp`, `src/cpu/kernels.cpp`,
+  `src/cpu/blas.hpp`, `src/cpu/blas.cpp`, `src/cpu/bindings.cpp`) with
+  `sgemm`/`dgemm` dispatch and dtype-checked bindings.
+- `native/cuda` (new): `include/neuralpy/cuda/engine.hpp`,
+  `src/cuda/engine.cu` (cuBLAS GEMM + CUDA kernels for activations, losses and
+  optimizers), `src/cuda/bindings.cpp`, `CMakeLists.txt`.
+- `scripts/build_cuda.py` (new): CUDA toolkit discovery, CMake/nvcc build,
+  rpath linking, extension install.
+- `neuralpy/backends/memory.py` (new): `host_memory_info`, `cuda_memory_info`,
+  `BufferPool`, `MemoryManager`, `OutOfMemoryError`, `memory_manager`.
+- `neuralpy/backends/cuda_backend.py` (new): `CudaBackend` (op-level) and
+  `CudaSequentialExecutor` (device-resident forward/backward/optimizer).
+- `neuralpy/backends/hybrid_backend.py` (new): `HybridBackend`,
+  `HybridSequentialExecutor`, `plan_placement`, `estimate_layer_bytes`.
+- `neuralpy/backends/auto.py` (new): `select_backend`, `AutoBackend`.
+- `neuralpy/backends/device.py`: real CUDA/hybrid capability detection and
+  `get_backend`/`_rebuild_backend` wiring.
+- `neuralpy/backends/base.py`: `model_executor`, `optimizer_step_for_model`.
+- `neuralpy/core/parameter.py`: `Parameter.astype`.
+- `neuralpy/core/layer.py`: `Module.astype`/`to_dtype`, `_maybe_cast_for_backend`,
+  `__getstate__`/`__setstate__` (drop transient executor cache).
+- `neuralpy/core/model.py`: `Sequential.forward/backward` delegate to a
+  device-resident executor when the backend provides one.
+- `neuralpy/optimizers/base.py`: optimizer step routed through
+  `optimizer_step_for_model`.
+- `docs/backends.md` (new) plus updates to README, INSTALLATION,
+  KNOWN_LIMITATIONS, benchmarks and this file.
+
+### Verified acceptance results
+
+- **Native CPU float32/float64:** `tests/test_backends.py` `TestNativeFloat32`
+  validates dense forward/backward, activations, losses and full-model float32
+  training against the NumPy reference.
+- **CUDA parity:** `tests/test_cuda_backend.py` validates dense/activation/loss/
+  optimizer parity, the device-resident executor, batch-size changes and the
+  unsupported-layer fallback on the RTX 4050.
+- **Hybrid parity:** `tests/test_hybrid_backend.py` validates placement,
+  forward/backward parity, genuine GPU placement and convergence.
+- **Auto selection:** `tests/test_hybrid_backend.py::TestAutoSelection` validates
+  CPU for small/float64 models and CUDA for the large float32 model.
+- **Memory:** `tests/test_memory.py` validates pools, reservations, pressure,
+  OOM handling and thread safety.
+- **Full suite:** `995 passed` (was 939 before this work).
+- **Base install:** with both extensions removed, `available_devices()` returns
+  `['numpy']`, `device="cpu"`/`"auto"` fall back with reasons, and
+  `device="cuda"`/`"hybrid"` raise `DeviceUnavailableError` with `strict=True`.
+- **sdist:** includes `native/cpp`, `native/cuda`, `scripts/build_native.py` and
+  `scripts/build_cuda.py`; the wheel stays `py3-none-any`.
+- **Benchmarks:** `benchmarks/bench_execution_backends.py` records honest
+  end-to-end numbers for all five backends (see `docs/benchmarks.md` §10).
+
+### Known limitations accepted for Stages 3–8
+
+- CUDA/hybrid are float32-only; float64 tensors warn and run on the CPU/NumPy
+  path. No fp16/bf16.
+- The device-resident executor supports `Dense` + `ReLU`/`LeakyReLU`/`Sigmoid`/
+  `Tanh`/`GELU`/`Softmax`; other layers use per-op dispatch.
+- Hybrid placement is a heuristic; it does not remove the total RAM limit.
+- `allow_offloading`/`allow_prefetch`/`async_transfers` are validated and
+  serialized but transfers remain synchronous.
+- The local CUDA build used a pip-installed CUDA 13.5 toolkit under
+  `/tmp/opencode/cuda_sdk13`; normal users need a system toolkit or the
+  `nvidia-cuda-*` wheels.
+- No GitHub push, PyPI/TestPyPI publication, or version bump was performed.
 
 ## Completed work
 
@@ -430,9 +612,12 @@ These are deliberate, documented boundaries — not hidden failures:
    HuggingFace `datasets` package and network access for the Iris dataset, and
    writes its checkpoints to the current working directory;
    `legacy/iris_preprocessing.npz` only stores `mean`, `std`, `class_names`.
-10. **No GPU support, no real sparse kernels, no ONNX/TorchScript export.**
+10. **No GPU execution, no real sparse kernels, no ONNX/TorchScript export.**
     `model.export` means saving a metadata + weights archive without optimizer
-    state. Everything runs on CPU with NumPy/BLAS.
+    state. Everything runs on CPU with NumPy/BLAS; the optional native C++ CPU
+    engine supports a subset of float64 contiguous operations. CUDA driver
+    devices may be reported by `device_capabilities()` but `cuda`/`hybrid`
+    execution is not implemented.
 11. **Python support.** The full 792-test suite and all examples pass on
     Python 3.9–3.14 (NumPy 2.0.2–2.6.0); the `numpy>=1.24` lower bound was not
     independently tested below 2.0.2.

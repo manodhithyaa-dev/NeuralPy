@@ -15,7 +15,7 @@ Companion documents: [packaging and distribution](PACKAGING_AND_DISTRIBUTION.md)
 | --- | --- |
 | PyPI distribution name | `neuralpy-framework` |
 | Python import name | `neuralpy` |
-| Current version | `1.0.2` |
+| Current version | `2.0.0rc1` |
 | Release tag format | `vMAJOR.MINOR.PATCH` (for example `v1.0.0`) |
 | Release workflow | `.github/workflows/release.yml` |
 | TestPyPI environment | `testpypi` |
@@ -100,7 +100,7 @@ production PyPI uses environment `pypi` and the default PyPI endpoint.
 - Confirm the repository has both environments and `pypi` has required
   reviewers and tag restrictions.
 - Confirm the tag's commit is the reviewed commit and `pyproject.toml` /
-  `neuralpy/__init__.py` both contain the current version (`1.0.2`).
+  `neuralpy/__init__.py` both contain the current version (`2.0.0rc1`).
 - Confirm no API tokens are stored in repository secrets or files.
 - Confirm the exact commit is on `origin/main` if that is your release policy.
 
@@ -143,8 +143,8 @@ python -m twine check dist/*
 
 Expected artifacts:
 
-- `dist/neuralpy_framework-1.0.2-py3-none-any.whl`
-- `dist/neuralpy_framework-1.0.2.tar.gz`
+- `dist/neuralpy_framework-2.0.0rc1-py3-none-any.whl`
+- `dist/neuralpy_framework-2.0.0rc1.tar.gz`
 
 `dist/` is ignored by Git and must not be committed.
 

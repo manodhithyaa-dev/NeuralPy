@@ -26,6 +26,21 @@ class Loss:
         return f"{type(self).__name__}({cfg})"
 
 
+def _native_dispatch():
+    """Return ``(backend, UnsupportedOperationError)`` for an active native backend.
+
+    Imported lazily to avoid a circular import between the backend package and
+    the authoritative NumPy loss definitions.
+    """
+    from ..backends import current_backend
+    from ..backends.base import UnsupportedOperationError
+
+    backend = current_backend()
+    if getattr(backend, "prefers_native_ops", False):
+        return backend, UnsupportedOperationError
+    return None, UnsupportedOperationError
+
+
 def to_float_array(x, name: str) -> np.ndarray:
     arr = np.asarray(x)
     if arr.dtype == object:

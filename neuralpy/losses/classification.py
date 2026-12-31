@@ -6,7 +6,7 @@ import numpy as np
 
 from ..core.operations import log_softmax, one_hot, sigmoid, softmax
 from ..utils.validation import check_probability
-from .base import Loss, to_float_array
+from .base import Loss, _native_dispatch, to_float_array
 
 
 def _as_logits(pred, name):
@@ -138,6 +138,23 @@ class CrossEntropy(Loss):
         if y_arr.ndim == 1:
             # Validate integer labels first (preserves error ordering).
             labels, valid = self._integer_labels(y, num_classes, batch)
+            backend, unsupported = _native_dispatch()
+            if (
+                backend is not None
+                and z.dtype == np.float64
+                and z.flags.c_contiguous
+                and np.isfinite(z).all()
+            ):
+                try:
+                    return backend.cross_entropy_loss(
+                        z,
+                        labels,
+                        label_smoothing=self.label_smoothing,
+                        class_weights=self.class_weights,
+                        ignore_index=self.ignore_index,
+                    )
+                except unsupported:
+                    pass
             row_max = np.max(z, axis=1, keepdims=True)
             row_min = np.min(z, axis=1, keepdims=True)
             # Keep the exact dense-target math for -inf/NaN/+inf logits
@@ -323,6 +340,17 @@ class BinaryCrossEntropy(Loss):
             raise ValueError("BinaryCrossEntropy received an empty batch")
         if not np.all(np.isfinite(t)) or np.any(t < 0.0) or np.any(t > 1.0):
             raise ValueError("BinaryCrossEntropy targets must be finite and within [0, 1]")
+        backend, unsupported = _native_dispatch()
+        if (
+            backend is not None
+            and z.dtype == np.float64
+            and z.flags.c_contiguous
+            and np.isfinite(z).all()
+        ):
+            try:
+                return backend.binary_cross_entropy_loss(z, t)
+            except unsupported:
+                pass
         grad_dtype = np.result_type(z, np.float64)
         chunk = 65536
         if (

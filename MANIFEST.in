@@ -4,6 +4,18 @@ include README.md
 include pyproject.toml
 include neuralpy/py.typed
 
+# Optional native C++ CPU engine sources (built explicitly via
+# `python scripts/build_native.py`; never required by the Python package).
+include scripts/build_native.py
+recursive-include native/cpp CMakeLists.txt *.hpp *.cpp
+prune native/cpp/build
+
+# Optional CUDA GPU engine sources (built explicitly via
+# `python scripts/build_cuda.py`; never required by the Python package).
+include scripts/build_cuda.py
+recursive-include native/cuda CMakeLists.txt *.hpp *.cpp *.cu
+prune native/cuda/build
+
 # Development-only directories are kept in the repository, not the sdist.
 prune .github
 prune .venv

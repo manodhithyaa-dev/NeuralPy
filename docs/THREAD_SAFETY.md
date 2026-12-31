@@ -54,6 +54,32 @@ global default generator for unseeded modules) is not protected by a lock;
 concurrent draws from the same generator have no defined ordering, and
 `set_seed` mutates the global generator without synchronisation.
 
+### Native execution backend (`neuralpy.backends`)
+
+`NumPyBackend` and `NativeCPUBackend` are immutable value objects and safe to
+share across threads; `use_backend(...)` stores the active backend in a
+`contextvars.ContextVar` (thread/async-task local). Native kernels release the
+GIL during C++ execution, so independent operations may run concurrently.
+
+The CUDA and hybrid backends are also immutable value objects, and their
+device-resident executors (`CudaSequentialExecutor`, `HybridSequentialExecutor`)
+guard `forward`, `backward` and `optimizer_step` with an internal `RLock`, so
+concurrent inference on a shared model is safe. Concurrent **training** on one
+shared model is still unsafe (parameters, gradients and optimizer state are
+shared), exactly as with the NumPy backend.
+
+However, **thread-pool configuration is process-global**: constructing a
+`NativeCPUBackend` calls OpenMP's `omp_set_num_threads` and, when available,
+the discovered OpenBLAS thread setter. Concurrent creation of native backends
+with different `cpu_threads` values races on this global setting, and the most
+recently constructed backend determines the worker count for all instances.
+Concurrent native calls also share the same OpenMP/BLAS pools and can
+oversubscribe cores if called from many Python threads at once. Use one
+consistent `cpu_threads` per process when spawning threads, or separate
+processes for different thread counts. The test suite covers concurrent
+native operations with a fixed thread count, not mixed per-instance thread
+counts.
+
 ## `DataParallelRunner`
 
 `neuralpy/parallel/data_parallel.py`:

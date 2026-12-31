@@ -439,3 +439,86 @@ against the original `legacy/neural_network.py` outputs.
 - Layers cache activations during `forward` and consume them in `backward`;
   custom layers should raise a clear error when `backward` is called before
   `forward`.
+
+## 12. Execution backends and the optional native CPU engine
+
+NeuralPy defaults to the pure-NumPy reference backend. The compiled C++ CPU
+engine is optional and must be built explicitly from a repository checkout (or
+an unpacked sdist) after installing its build prerequisites:
+
+```bash
+python -m pip install ".[native]"        # pybind11
+python scripts/build_native.py           # CMake + C++17 compiler + Python.h required
+# If Python headers are in a non-standard prefix:
+python scripts/build_native.py --python-include /usr/include/python3.14
+# Build without installing the extension into the package:
+python scripts/build_native.py --no-copy
+```
+
+`build_native.py` copies `_neuralpy_cpu*.so` into `neuralpy/backends/`;
+removing that file returns to a clean NumPy-only installation.
+`NEURALPY_NATIVE_LIB` or `NEURALPY_BLAS_LIB` can override extension discovery
+or the runtime CBLAS library.
+
+```python
+import numpy as np
+import neuralpy as nf
+from neuralpy.backends import (
+    ExecutionConfig, NativeCPUBackend, NumPyBackend,
+    available_devices, device_capabilities, get_backend,
+    native_available, use_backend,
+)
+
+print(native_available())                  # True only if the extension loads
+print(available_devices())                 # ['numpy'] or ['numpy', 'cpu', 'cuda', 'hybrid']
+print(device_capabilities()["devices"]["cuda"])  # real availability + reason
+
+# Opt in per model; the NumPy backend remains the default everywhere:
+model = nf.Sequential(
+    [nf.Dense(4, 32, seed=0), nf.ReLU(), nf.Dense(32, 3, seed=1)],
+    loss="cross_entropy", optimizer="adam",
+    device="cpu",                          # default: NumPy; "auto" selects per workload
+)
+model.compile(optimizer="adam", loss="cross_entropy")
+model.fit(X, y, epochs=5, batch_size=32, verbose=0)
+
+# Explicit CPU configuration and thread selection:
+model.set_device("cpu", cpu_threads=4)
+print(model.execution_summary())
+
+# GPU / hybrid (float32) when the CUDA extension is built:
+# model.astype(np.float32)
+# model.to("cuda")            # or "hybrid" for layer-level CPU/GPU placement
+
+# Scoped backend for standalone layers, losses and optimizers:
+with use_backend("cpu") as backend:
+    out = nf.Dense(4, 2, seed=0)(X[:2])
+    loss, grad = nf.CrossEntropy()(out, y[:2])
+
+# Inspect/validate resolution and fallback:
+backend = get_backend("cpu")
+print(type(backend).__name__, backend.fallback_reason)
+strict = get_backend("cpu", strict=True)   # raises DeviceUnavailableError if no native build
+```
+
+Behavior:
+
+- `device="numpy"` always uses the reference backend. `device="cpu"` uses the
+  native extension when available and otherwise falls back to NumPy with a
+  clear `fallback_reason` (or raises with `strict=True`). `device="cuda"` uses
+  the CUDA extension (float32), `device="hybrid"` runs a model across CPU and
+  GPU with layer-level placement, and `device="auto"` selects per workload
+  (native CPU for small/float64 models, CUDA for large float32 models, hybrid
+  when only part of the model fits in VRAM). See
+  [Execution Backends](backends.md).
+- Layers, losses and optimizers always keep their authoritative NumPy
+  implementations. With a native/CUDA backend they dispatch supported
+  operations to the compiled engine and fall back per operation for unsupported
+  dtypes/layouts/operations.
+- Explicit `device=`/`execution_config=` settings are saved in `.npz` metadata
+  and restored by `load_model` (falling back to NumPy if the extension is
+  missing). Default models store no execution config and remain portable.
+- In one process, OpenMP and OpenBLAS thread counts are process-global; create
+  native backends with the desired `cpu_threads` consistently and avoid
+  assuming per-instance thread isolation. See
+  [THREAD_SAFETY.md](THREAD_SAFETY.md).

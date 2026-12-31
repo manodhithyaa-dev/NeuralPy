@@ -64,6 +64,22 @@ class Parameter:
     def zero_grad(self) -> None:
         self.grad.fill(0.0)
 
+    def astype(self, dtype) -> "Parameter":
+        """Cast ``data`` and ``grad`` to a floating ``dtype`` in place.
+
+        Used by :meth:`neuralpy.core.layer.Module.astype` to switch a whole
+        model between float32 and float64.  Non-floating dtypes are rejected so
+        parameters always stay differentiable.
+        """
+        dtype = np.dtype(dtype)
+        if not np.issubdtype(dtype, np.floating):
+            raise TypeError(f"Parameter dtype must be floating point, got {dtype}")
+        if self.data.dtype != dtype:
+            self.data = self.data.astype(dtype)
+        if self.grad.dtype != dtype:
+            self.grad = self.grad.astype(dtype)
+        return self
+
     def apply_mask(self) -> None:
         """Zero out entries where ``mask`` is ``False`` (no-op when no mask is set)."""
         if self.mask is not None:

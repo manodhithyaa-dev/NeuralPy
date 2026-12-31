@@ -16,8 +16,38 @@ class Model(Module):
     ``backward``.
     """
 
-    def __init__(self, loss=None, optimizer=None, name: str | None = None):
+    def __init__(
+        self,
+        loss=None,
+        optimizer=None,
+        name: str | None = None,
+        *,
+        device: str | None = None,
+        execution_config=None,
+    ):
         super().__init__()
+        if device is not None and execution_config is not None:
+            raise TypeError("Pass either device or execution_config, not both")
+        if device is not None or execution_config is not None:
+            from ..backends import ExecutionConfig, get_backend, normalize_device
+
+            if execution_config is not None:
+                if isinstance(execution_config, ExecutionConfig):
+                    cfg = execution_config
+                elif isinstance(execution_config, dict):
+                    cfg = ExecutionConfig(**execution_config)
+                elif isinstance(execution_config, str):
+                    cfg = ExecutionConfig(device=execution_config)
+                else:
+                    raise TypeError(
+                        "execution_config must be an ExecutionConfig, dict or device string, "
+                        f"got {type(execution_config).__name__}"
+                    )
+                if device is not None:
+                    cfg = cfg.with_device(normalize_device(device))
+            else:
+                cfg = ExecutionConfig(device=normalize_device(device))
+            self._bind_backend(get_backend(cfg))
         if name is not None:
             self.name = str(name)
         self.loss_fn = None
@@ -88,7 +118,8 @@ class Model(Module):
                 f"{type(self).__name__} has no loss configured. "
                 "Call model.compile(optimizer=..., loss=...) first."
             )
-        return self.loss_fn(pred, y)
+        with self._backend_scope():
+            return self.loss_fn(pred, y)
 
     def total_auxiliary_loss(self) -> float:
         """Sum of auxiliary loss contributions from all submodules (e.g. MoE load balancing)."""
@@ -384,9 +415,25 @@ class Model(Module):
 class Sequential(Model):
     """Linear stack of layers executed in order."""
 
-    def __init__(self, layers=None, loss=None, optimizer=None, name: str | None = None):
-        super().__init__(loss=loss, optimizer=optimizer, name=name)
+    def __init__(
+        self,
+        layers=None,
+        loss=None,
+        optimizer=None,
+        name: str | None = None,
+        *,
+        device: str | None = None,
+        execution_config=None,
+    ):
+        super().__init__(
+            loss=loss,
+            optimizer=optimizer,
+            name=name,
+            device=device,
+            execution_config=execution_config,
+        )
         self.layers = ModuleList(list(layers) if layers is not None else [])
+        self._maybe_cast_for_backend()
 
     def add(self, layer: Module) -> "Sequential":
         self.layers.append(layer)
@@ -394,14 +441,41 @@ class Sequential(Model):
 
     def forward(self, x, training=None):
         training = self._resolve_training(training)
+        executor = self._model_executor()
+        if executor is not None:
+            return executor.forward(x, training=training)
         for layer in self.layers:
             x = layer(x, training=training)
         return x
 
     def backward(self, grad):
+        executor = self._model_executor()
+        if executor is not None:
+            return executor.backward(grad)
         for layer in reversed(self.layers):
             grad = layer.backward(grad)
         return grad
+
+    def _model_executor(self):
+        """Return a device-resident executor for this model, or ``None``.
+
+        Backends such as CUDA/hybrid/auto can run the whole layer stack without
+        per-op host round-trips.  The executor is cached on the model and
+        invalidated when the layer count changes.
+        """
+        backend = self.__dict__.get("_execution_backend")
+        if backend is None:
+            return None
+        cached = self.__dict__.get("_model_executor_cache")
+        n_layers = len(self.layers)
+        if cached is not None and cached[0] == n_layers:
+            return cached[1]
+        try:
+            executor = backend.model_executor(self)
+        except Exception:
+            executor = None
+        object.__setattr__(self, "_model_executor_cache", (n_layers, executor))
+        return executor
 
     def get_config(self) -> dict:
         from .serialization import layer_to_config
@@ -427,7 +501,16 @@ class NeuralNetwork(Sequential):
     or later through :meth:`compile`.
     """
 
-    def __init__(self, layers, loss=None, optimizer=None, name: str | None = None):
+    def __init__(
+        self,
+        layers,
+        loss=None,
+        optimizer=None,
+        name: str | None = None,
+        *,
+        device: str | None = None,
+        execution_config=None,
+    ):
         if layers is None:
             raise TypeError("NeuralNetwork requires a list of layers")
         if loss is not None and optimizer is None:
@@ -436,7 +519,14 @@ class NeuralNetwork(Sequential):
             from ..optimizers import Adam
 
             optimizer = Adam()
-        super().__init__(list(layers), loss=loss, optimizer=optimizer, name=name)
+        super().__init__(
+            list(layers),
+            loss=loss,
+            optimizer=optimizer,
+            name=name,
+            device=device,
+            execution_config=execution_config,
+        )
 
     @classmethod
     def from_config(cls, config: dict):

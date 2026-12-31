@@ -297,6 +297,12 @@ def _model_metadata(model) -> dict:
         meta["config"] = model.get_config()
     except NotImplementedError:
         meta["config"] = None
+    explicit_backend = model.__dict__.get("_execution_backend")
+    if explicit_backend is not None:
+        # Only persist an explicitly configured backend. Models using the
+        # process/context default remain portable and follow the environment
+        # that loads them.
+        meta["execution_config"] = explicit_backend.config.to_dict()
     meta["loss"] = _loss_to_meta(model.loss_fn) if model.loss_fn is not None else None
     meta["optimizer"] = _optimizer_to_meta(model.optimizer) if model.optimizer is not None else None
     return meta
@@ -469,6 +475,22 @@ def load_model(path, strict: bool = True):
     from ..architectures.registry import get_architecture
     from .model import NeuralNetwork, Sequential
 
+    execution_config = meta.get("execution_config")
+    if execution_config is not None:
+        if not isinstance(execution_config, dict):
+            raise ValueError(
+                f"Corrupted execution_config in '{resolved}': expected a dict, "
+                f"got {type(execution_config).__name__}"
+            )
+        from ..backends import ExecutionConfig
+
+        try:
+            execution_config = ExecutionConfig(**execution_config)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Corrupted execution_config in '{resolved}': {exc}"
+            ) from exc
+
     class_name = meta.get("model_class")
     model_cls = {"Sequential": Sequential, "NeuralNetwork": NeuralNetwork}.get(class_name)
     if model_cls is None:
@@ -476,6 +498,8 @@ def load_model(path, strict: bool = True):
     model = model_cls.from_config(config)
     if model is None:
         raise ValueError(f"from_config() of {model_cls.__name__} returned None")
+    if execution_config is not None:
+        model.set_backend(execution_config)
     loss = _loss_from_meta(meta.get("loss"))
     optimizer = _optimizer_from_meta(meta.get("optimizer"))
     if loss is not None and optimizer is not None:

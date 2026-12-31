@@ -9,7 +9,7 @@ verified against numerical gradients in the test-suite.
 
 ```
 neuralpy/
-├── __init__.py          # re-exports the full public API (249 names)
+├── __init__.py          # re-exports the full public API (273 names)
 ├── py.typed             # PEP 561 typing marker
 ├── core/
 │   ├── parameter.py     # Parameter: data, grad, requires_grad, decay, mask
@@ -30,6 +30,9 @@ neuralpy/
 │                        # checkpoints, metrics
 ├── parallel/            # execution backends, DataParallelRunner, InferenceParallel,
 │                        # ExpertParallelExecutor, spawn-safe worker functions
+├── backends/            # ExecutionConfig, ExecutionBackend protocol, NumPy reference,
+│                        # native C++ CPU backend, CUDA backend, hybrid executor,
+│                        # automatic selection, memory management, device resolution
 ├── data/                # datasets, DataLoader, preprocessing, augmentations
 ├── profiling/           # timing benchmarks, memory accounting, per-layer Profiler
 └── utils/               # validation, RNG, logging, pruning, quantization
@@ -280,6 +283,95 @@ Dense and sparse dispatch with the same routing produce identical outputs.
 
 Closed pools raise `RuntimeError` on reuse. See
 `tests/test_parallel.py` for all validation and parity tests.
+
+## Execution backends (NeuralPy 2.x)
+
+`neuralpy.backends` separates *where* an operation runs from the authoritative
+NumPy implementations in the layers, losses and optimizers. Existing code and
+default models keep using the pure-NumPy reference path; the native C++ and CUDA
+engines are opt-in and optional. See [backends.md](backends.md) for the full
+guide.
+
+### Abstraction and device selection
+
+- **`ExecutionConfig`** is an immutable dataclass holding `device`
+  (`numpy`, `cpu`, `cuda`, `hybrid`, `auto`), `cpu_threads`,
+  `gpu_memory_fraction`, `allow_offloading`, `allow_prefetch` and
+  `async_transfers`. `gpu_memory_fraction` drives the hybrid placement budget
+  and the memory manager; the offload/prefetch flags are validated and
+  persisted but transfers remain synchronous.
+- **`ExecutionBackend`** is the abstract protocol: metadata/capability methods,
+  `execution_summary()`, optional operation methods
+  (`dense_forward`/`backward`, activations, softmax, losses,
+  `optimizer_step`/`optimizer_step_for_model`) and `model_executor` for
+  device-resident execution. Unsupported operations raise
+  `UnsupportedOperationError`; callers then run the reference NumPy path.
+- **`NumPyBackend`** implements the protocol with reference semantics and
+  `prefers_native_ops = False`. Loss dispatch delegates to the actual loss
+  object inside `use_backend(self)` so options and semantics cannot be
+  redirected globally.
+- **`NativeCPUBackend`** wraps the optional `_neuralpy_cpu` C++17 extension,
+  validates float32/float64 contiguous arrays/shapes before calling it, and
+  falls back per operation when an input is outside its supported contract.
+- **`CudaBackend`** wraps the optional `_neuralpy_cuda` extension (cuBLAS +
+  CUDA kernels, float32) and provides a device-resident
+  `CudaSequentialExecutor`.
+- **`HybridBackend`** runs a model across CPU and GPU using
+  `HybridSequentialExecutor` and a VRAM-budgeted `plan_placement` policy.
+- **`AutoBackend`** (`select_backend`) chooses among the above from real
+  capabilities and the workload, with an explanation.
+- **Device resolution** (`get_backend` / `resolve_backend`):
+  - `numpy`: always the reference backend.
+  - `cpu`: native CPU when the extension loads; otherwise NumPy with an
+    explicit `fallback_reason`, or `DeviceUnavailableError` when `strict=True`.
+  - `cuda` / `hybrid`: the CUDA/hybrid backend when the extension loads;
+    otherwise NumPy with a reason, or `DeviceUnavailableError` when
+    `strict=True`.
+  - `auto`: `AutoBackend`, which resolves per workload.
+- **Contexts**: `use_backend(...)` / `backend_context(...)` store the active
+  backend in a `contextvars.ContextVar`, so streaming modules, losses and
+  optimizers use it without passing a backend through every API. Explicitly
+  configured modules (`device=`, `set_device()`, `set_backend()`, `to()`) take
+  precedence and propagate the backend to their submodules. Backends are
+  immutable/shareable across deep copies and pickling; native backends rebuild
+  into NumPy if the extension is unavailable after unpickling.
+
+### Native C++ CPU engine
+
+Source lives under `native/cpp/` and is built separately from the Python
+package with CMake, pybind11 and a C++17 compiler (see
+[INSTALLATION.md](INSTALLATION.md)). The base wheel is pure Python/NumPy; it
+does not require or ship the extension.
+
+- Implemented kernels: Dense forward/backward (including bias and weight
+  gradient accumulation), ReLU/LeakyReLU/Sigmoid/Tanh/GELU forward/backward,
+  softmax forward/backward (last axis), MSE/MAE/Huber/cross-entropy/BCE losses
+  (cross-entropy supports label smoothing, class weights and ignore index),
+  and accelerated SGD/Adam/AdamW/RMSProp updates with optimizer state.
+- Dense GEMM uses runtime-discovered CBLAS (`scipy_cblas_dgemm64_`,
+  `cblas_dgemm64_`, `cblas_dgemm`) from a system library, the NumPy/SciPy
+  OpenBLAS wheel (`NEURALPY_BLAS_LIB` overrides the search), or the process
+  symbols. If none is found the built-in OpenMP GEMM fallback is used.
+- Elementwise kernels use OpenMP when compiled with it. `cpu_threads` defaults
+  to detected physical CPU cores (capped by available logical CPUs) so OpenMP
+  and BLAS worker pools do not oversubscribe SMT siblings; explicit
+  `cpu_threads` configures both pools when the BLAS library exposes
+  OpenBLAS-compatible thread controls.
+- Contiguity/dtype checks mean non-contiguous or non-float64 inputs simply use
+  the reference path; no silent copies or precision changes are made.
+- Extension loading is lazy via `native_status()` / `clear_native_cache()`,
+  searching `NEURALPY_NATIVE_LIB`, `neuralpy/backends/`, the development build
+  directory, and `sys.path`. A missing or failed load is reported honestly and
+  never breaks NumPy-only usage.
+- **Threading limitation:** OpenMP and OpenBLAS thread settings are
+  process-global. Multiple native backend instances with different
+  `cpu_threads` in one process share the most recently configured pool size;
+  see [THREAD_SAFETY.md](THREAD_SAFETY.md).
+
+Serialization only writes `meta["execution_config"]` for models with an
+*explicitly configured* backend, so default models remain portable. On
+`load_model`, explicit configurations are restored (falling back to NumPy with
+a reason if a native extension is unavailable); malformed metadata is rejected.
 
 ## Pruning
 

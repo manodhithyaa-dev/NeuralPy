@@ -224,6 +224,36 @@ which `Profiler.profile_layers` can profile per layer.
 | `ExpertParallelExecutor(num_workers=None, backend="thread")` | `forward(x, indices, gates, experts, training=False)` / `backward(grad, cache, experts)` used by `MoELayer(..., expert_parallel=executor)`. |
 | `shard_indices(n, num_shards)` | Contiguous index splits. |
 
+## `neuralpy.backends`
+
+| Symbol | Description |
+| --- | --- |
+| `ExecutionConfig(device="auto", cpu_threads=None, gpu_memory_fraction=0.85, allow_offloading=True, allow_prefetch=True, async_transfers=True)` | Immutable execution settings; `device` accepts `numpy`/`reference`, `cpu`/`c++`/`cpp`/`native`, `cuda`/`gpu`, `hybrid`, `auto`/`automatic`. `with_device(device)`, `to_dict()`, validation errors for malformed values. `cpu_threads=None` selects detected physical cores; `gpu_memory_fraction` drives hybrid placement and the memory manager. |
+| `ExecutionBackend` (alias `Backend`) | Abstract backend protocol with `capabilities()`, `execution_summary()`, `config`, `available`, `fallback_reason`, `prefers_native_ops`, operation methods (Dense, activations, softmax, losses, `compute_loss`, `optimizer_step`/`optimizer_step_for_model`), `model_executor(model)`, `close()`. |
+| `NumPyBackend` | Authoritative pure-NumPy reference implementation of all protocol operations (`is_reference=True`, `prefers_native_ops=False`). |
+| `NativeCPUBackend` | Optional compiled C++ CPU backend (`name="native-cpu"`, `device="cpu"`, `prefers_native_ops=True`). Validates float32/float64 contiguous inputs; unsupported cases raise `UnsupportedOperationError` so callers use the reference path. Raises `ImportError` if the extension is unavailable. |
+| `CudaBackend` | Genuine GPU backend (`name="cuda"`, float32) backed by `_neuralpy_cuda` (cuBLAS + CUDA kernels). Provides op-level methods and a device-resident `CudaSequentialExecutor` via `model_executor`. |
+| `HybridBackend` | Runs a model across CPU and GPU with `HybridSequentialExecutor` and a VRAM-budgeted `plan_placement` policy. |
+| `AutoBackend` | Capability-aware selection; `select_backend(model, config, batch_size=...)` returns `(backend, explanation)`. |
+| `CudaSequentialExecutor`, `HybridSequentialExecutor` | Device-resident executors used automatically by `Sequential`. |
+| `native_available()`, `native_status(refresh=False)`, `clear_native_cache()` | Native CPU extension availability/path/error metadata; cache refresh helper. |
+| `cuda_available()`, `cuda_status(refresh=False)`, `cuda_extension()`, `clear_cuda_cache()` | CUDA extension availability/path/error metadata; module accessor; cache refresh helper. |
+| `get_backend(config=None, *, device=None, strict=False)` (alias `resolve_backend`) | Resolve config/device to a backend: `numpy` reference; `cpu`/`cuda`/`hybrid` with NumPy fallback (or `DeviceUnavailableError` if `strict`); `auto` returns `AutoBackend`. |
+| `get_default_backend()` | Process default backend (NumPy reference). |
+| `current_backend()`, `use_backend(spec=None, *, config=None, strict=False)` (alias `backend_context`) | Read/install the `ContextVar`-scoped active backend for standalone modules, losses and optimizers. |
+| `device_capabilities(refresh=False)` | JSON-serializable CPU/native/CUDA/hybrid/device report with real availability and reasons. |
+| `list_devices()`, `available_devices()`, `normalize_device(device)`, `VALID_DEVICES` | Canonical device names understood versus currently executable. |
+| `default_cpu_threads(cpu_threads=None)` | Resolve explicit thread count or detected physical CPU cores capped at available logical CPUs. |
+| `memory_manager()`, `MemoryManager`, `BufferPool`, `MemoryInfo`, `host_memory_info()`, `cuda_memory_info()`, `OutOfMemoryError` | Memory tracking, reusable buffer pools, pressure detection and clear OOM errors. |
+| `select_backend(model=None, config=None, *, batch_size=32, dtype=None)`, `plan_placement(...)`, `estimate_layer_bytes(...)` | Automatic backend selection and hybrid placement helpers. |
+| `BackendError`, `BackendUnavailableError`, `DeviceUnavailableError`, `NativeExtensionError`, `UnsupportedOperationError`, `OutOfMemoryError` | Backend error hierarchy (`DeviceUnavailableError` subclasses `BackendUnavailableError`; `UnsupportedOperationError` signals fallback; `OutOfMemoryError` subclasses `BackendError`). |
+
+Module-level helpers on models/modules: `device`, `execution_backend`/`backend`,
+`execution_config`, `set_backend(backend)`, `set_device(device, **overrides)`,
+`to(device, **overrides)`, `execution_summary()`. `Sequential`/`NeuralNetwork`
+and model constructors accept `device=` or `execution_config=`. Only explicit
+configurations are stored in checkpoint metadata (`execution_config`).
+
 ## `neuralpy.data`
 
 - Datasets: `Dataset` (abstract), `ArrayDataset(X, y=None)` with
@@ -292,6 +322,6 @@ which `Profiler.profile_layers` can profile per layer.
 
 ## Top-level exports
 
-`neuralpy.__version__ == "1.0.2"` and `neuralpy.__all__` re-exports all
-public names from the sub-packages listed above (249 names). Each sub-package
+`neuralpy.__version__ == "2.0.0rc1"` and `neuralpy.__all__` re-exports all
+public names from the sub-packages listed above (273 names). Each sub-package
 defines its own `__all__`.
