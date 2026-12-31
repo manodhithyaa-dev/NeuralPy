@@ -1,6 +1,6 @@
 # Debugging Guide
 
-Diagnostics built into NeuralPy 1.0.1: finite-difference gradient checking,
+Diagnostics built into NeuralPy 1.0.2: finite-difference gradient checking,
 profiling, memory tracking, common error messages, and bug reproduction.
 Grounded in the source at this version.
 

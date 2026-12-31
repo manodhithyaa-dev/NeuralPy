@@ -111,8 +111,11 @@ jobs:
           attestations: true
 
   publish-pypi:
-    name: Publish to PyPI (requires manual approval)
+    name: Publish to PyPI (opt-in, requires manual approval)
     needs: [build, publish-testpypi]
+    # Production publication is opt-in: skipped unless the repository
+    # variable ENABLE_PRODUCTION_PYPI is explicitly set to "true".
+    if: ${{ vars.ENABLE_PRODUCTION_PYPI == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: pypi

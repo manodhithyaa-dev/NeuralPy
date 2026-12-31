@@ -2,7 +2,7 @@
 
 Six complete, self-contained tutorials take you from synthetic data to a
 trained model and its outputs. Each code block is runnable as-is with NeuralPy
-1.0.1 and NumPy; the expected-output comments were recorded in a clean
+1.0.2 and NumPy; the expected-output comments were recorded in a clean
 reference environment (Python 3.14.4, NumPy 2.5.5). Small floating-point and
 accuracy values can vary slightly across machines and library versions.
 

@@ -169,6 +169,25 @@ the [CHANGELOG](../CHANGELOG.md); `v1.0.0` artifacts are unchanged.
   in registration order and the last writer wins. `EarlyStopping` restoration
   ownership and its `min_delta`-aware best state are preserved.
 
+### Performance changes in the 1.0.2 patch
+
+`1.0.2` is a performance release with no public API, signature, return-type or
+serialization-format changes. Numerical results are preserved within normal
+floating-point rounding/order tolerance; the core arithmetic remains NumPy CPU
+and deterministic seeded behavior is unchanged.
+
+- Dense, activation, loss, optimizer and MoE hot paths use fused, in-place or
+  cache-blocked NumPy operations. Optimizer chunks preserve update order and
+  state dictionaries.
+- `evaluate_predictions` streams supported classification metrics
+  (`Accuracy`/`BinaryAccuracy`) instead of materializing all predictions.
+  Custom/regression metrics still receive full concatenated predictions, and
+  duplicate metric names, `return_dict=False`, error validation and mode
+  restoration are unchanged.
+- See [`CHANGELOG.md`](../CHANGELOG.md) and [`docs/benchmarks.md`](benchmarks.md)
+  for measured speedups, memory reductions and the reproducible benchmark
+  harness.
+
 ## 7. Other differences worth knowing
 
 - **Gradients accumulate.** `backward` adds into `Parameter.grad`; call

@@ -1,6 +1,6 @@
 # NeuralPy Usage Guide
 
-**Version:** 1.0.1 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 1.24.0–2.6.0 across the compatibility matrix) · **License:** MIT
+**Version:** 1.0.2 · **Python:** >= 3.9 (tested on 3.9–3.14) · **NumPy:** >= 1.24 (tested on 1.24.0–2.6.0 across the compatibility matrix) · **License:** MIT
 
 This is the complete, standalone usage manual for NeuralPy. It covers installation, core concepts, every public module, class, method and parameter, end-to-end workflows, legacy compatibility, limitations, troubleshooting and a complete index of the 249 public exports.
 
@@ -75,8 +75,8 @@ The repository also ships a pre-created environment. If you use it, replace `pyt
 ```bash
 pip install .                          # wheel-style install from source
 pip install ".[dev,build]"             # pytest + build/wheel/setuptools
-python -m build                        # dist/neuralpy_framework-1.0.1-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
+python -m build                        # dist/neuralpy_framework-1.0.2-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-1.0.2-py3-none-any.whl
 ```
 
 | Extra | Installs | Purpose |
@@ -86,15 +86,15 @@ pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
 
 The wheel is pure Python (`py3-none-any`) and includes `neuralpy/py.typed`. The `legacy/` directory is **not** installed in the wheel or the minimal source distribution; use a repository checkout to run the legacy scripts and fixtures. The distribution name is `neuralpy-framework`; the import name remains `neuralpy`.
 
-### From TestPyPI (current 1.0.1 release)
+### From TestPyPI (current 1.0.2 release)
 
-Version `1.0.1` is published and verified on TestPyPI; production PyPI publication has not been completed. Install the pinned release while resolving NumPy from production PyPI:
+Version `1.0.2` is published and verified on TestPyPI; production PyPI publication is disabled for this release. Install the pinned release while resolving NumPy from production PyPI:
 
 ```bash
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==1.0.1
+  neuralpy-framework==1.0.2
 ```
 
 See [docs/INSTALLATION.md](docs/INSTALLATION.md) for details and verification.
@@ -109,7 +109,7 @@ from neuralpy.optimizers import Adam
 from neuralpy.losses import CrossEntropy
 from neuralpy.architectures import MLP, SparseMoE
 
-print(nf.__version__)   # 1.0.1
+print(nf.__version__)   # 1.0.2
 print(len(nf.__all__))  # 249 public exports
 ```
 

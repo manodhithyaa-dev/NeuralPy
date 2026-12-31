@@ -1,15 +1,15 @@
 # NeuralPy Roadmap
 
-**Current version:** 1.0.1 (tagged `v1.0.1` and published on TestPyPI; production PyPI publication is pending approval; see [`pyproject.toml`](pyproject.toml)).
-**Status:** Phase 13 complete — implemented, tested, benchmarked, documented and
+**Current version:** 1.0.2 (performance release tagged `v1.0.2` and published on TestPyPI; production PyPI publication is intentionally disabled; see [`pyproject.toml`](pyproject.toml)).
+**Status:** Phase 14 complete — implemented, tested, benchmarked, documented and
 packaged. The items below are future enhancements, not unfinished core features.
 
 This roadmap is grounded in the "Remaining work / possible future improvements"
 section of [`DEVELOPMENT_STATUS.md`](DEVELOPMENT_STATUS.md) and the known
 limitations listed in the [README](README.md#known-limitations). Nothing here is
-a commitment to a version number or date. Both `v1.0.0` and `v1.0.1` are tagged
-and published on TestPyPI; production PyPI publication has not been approved,
-and both release notes are recorded in the [CHANGELOG](CHANGELOG.md).
+a commitment to a version number or date. `v1.0.0`, `v1.0.1` and `v1.0.2` are
+tagged and published on TestPyPI; production PyPI publication is disabled for
+1.0.2, and the release notes are recorded in the [CHANGELOG](CHANGELOG.md).
 
 ## Guiding principles
 
@@ -19,6 +19,9 @@ and both release notes are recorded in the [CHANGELOG](CHANGELOG.md).
   (simulated quantization, mask-based pruning, no autodiff) rather than hidden.
 - **Verified changes.** New behaviour ships with numerical gradient checks,
   regression tests and, where relevant, benchmarks.
+- **Benchmark-driven performance (1.0.2).** The required wide-output workload,
+  optimizer, Dense, MoE and memory benchmarks are reproducible with
+  `benchmarks/bench_optimization.py`; see [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Completed for the 1.0.0 release preparation
 

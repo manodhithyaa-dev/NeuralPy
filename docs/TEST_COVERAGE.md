@@ -7,18 +7,20 @@ files under `audit/evidence/`.
 
 ## The suite
 
-* Tests live in `tests/` (17 files: 16 test modules plus `conftest.py`).
+* Tests live in `tests/` (18 files: 17 test modules plus `conftest.py`).
 * Baseline before the audit's regression additions: **487 passed**; after the
   audit's regression tests were added: **720 passed**
   (`audit/BUG_AUDIT_REPORT.md`). The current working tree runs
   **792 passed** at the time of the `v1.0.0` verification matrix
   (`python -m pytest -q`, Python 3.14.4 / NumPy 2.5.5), reflecting the
   remediation regression/integration suites and five rebranding/legacy-format
-  checks in `tests/test_rebranding.py`. The current final-review tree runs
-  **830 passed** locally (including 38 tests in `tests/test_final_remediation.py`).
-  The same 830-test suite and all 8 examples also passed locally across the
-  9-combination Python 3.9–3.14 / NumPy 1.24.0–2.6.0 matrix; the 792-test
-  figure is retained as the historical v1.0.0 result.
+  checks in `tests/test_rebranding.py`. The `1.0.1` tree ran **830 passed**
+  locally (including 38 tests in `tests/test_final_remediation.py`), and the
+  same 830-test suite and all 8 examples passed across the 9-combination Python
+  3.9–3.14 / NumPy 1.24.0–2.6.0 matrix. The current `1.0.2` tree runs
+  **875 passed** locally, adding 45 optimization regression tests in
+  `tests/test_optimization_regressions.py`; the 792-test and 830-test figures
+  are retained as the historical v1.0.0 and v1.0.1 results.
 * `pytest` configuration: `testpaths = ["tests"]`,
   `filterwarnings = ["error::DeprecationWarning"]` (`pyproject.toml`).
 
@@ -34,8 +36,11 @@ files under `audit/evidence/`.
 * Serialization round-trips — `audit/evidence/serialization_verification.txt`.
 * Regression tests added during remediation:
   `tests/test_audit_regressions.py`, `tests/test_remediation_regressions.py`,
-  `tests/test_integration_remediation.py` and
-  `tests/test_final_remediation.py` (F-01/F-04/F-05–F-08 final remediation).
+  `tests/test_integration_remediation.py`,
+  `tests/test_final_remediation.py` (F-01/F-04/F-05–F-08 final remediation) and
+  `tests/test_optimization_regressions.py` (streaming evaluation, activation
+  blocks, loss fast paths, Dense fast paths, chunked optimizer trajectories and
+  MoE grouping).
 
 ## Gaps recorded by the audit
 
@@ -79,13 +84,17 @@ From `audit/TEST_COVERAGE_GAPS.md`:
 
 ## Environment verification and remaining gaps
 
-* Python 3.9–3.14 runtime behaviour is verified for 1.0.1 locally and in remote
-  GitHub Actions CI: all 830 tests, all 8 examples and the compatibility smoke
-  passed across the 9-combination matrix (NumPy 1.24.0–2.6.0; minimum NumPy
-  exercised on Python 3.9–3.11 where NumPy 1.24.x is supported).
+* Python 3.9–3.14 runtime behaviour was verified for 1.0.1 locally and in
+  remote GitHub Actions CI: all 830 tests, all 8 examples and the compatibility
+  smoke passed across the 9-combination matrix (NumPy 1.24.0–2.6.0; minimum
+  NumPy exercised on Python 3.9–3.11 where NumPy 1.24.x is supported). The
+  1.0.2 tree runs 875 tests locally (Python 3.14.4, NumPy 2.5.5) and uses the
+  same CI matrix on release; see [COMPATIBILITY.md](COMPATIBILITY.md).
 * The 1.0.1 wheel and minimal sdist passed `twine check`, clean-venv install
-  smoke tests, and publication/verification on TestPyPI; the historical v1.0.0
-  artifacts remain unchanged.
+  smoke tests, and publication/verification on TestPyPI. The 1.0.2 artifacts
+  are built and checked locally and published to TestPyPI by the release
+  workflow; production PyPI publication is disabled for 1.0.2. Historical
+  v1.0.0 and v1.0.1 artifacts remain unchanged.
 * Intermediate NumPy releases between the pinned 1.24.0 floor and each
   interpreter's latest compatible release are not individually tested.
 

@@ -1,7 +1,7 @@
 # NeuralPy Features
 
-A catalogue of what NeuralPy 1.0.1 implements, with honest notes on scope
-and limitations. Every item is exercised by the test-suite (830 tests) or the
+A catalogue of what NeuralPy 1.0.2 implements, with honest notes on scope
+and limitations. Every item is exercised by the test-suite (875 tests) or the
 example scripts; see [docs/TEST_COVERAGE.md](docs/TEST_COVERAGE.md) and
 [audit/POST_REMEDIATION_TEST_REPORT.md](audit/POST_REMEDIATION_TEST_REPORT.md).
 
@@ -207,8 +207,9 @@ See [docs/PROFILING_AND_BENCHMARKING.md](docs/PROFILING_AND_BENCHMARKING.md),
 | Deterministic seeded training | Implemented | For deterministic layers, seeds and single-threaded execution. |
 | Seeded MoE dropout | Implemented (fixed) | `Expert`/`MoELayer` propagate the seeded RNG. |
 | Thread safety of shared stateful layers | Limited | Separate instances are independent; one `MoELayer` instance must not be shared concurrently. |
-| Python 3.9–3.14 support | Verified | Full 830-test suite, 8 examples and compatibility smoke passed locally and in remote GitHub Actions CI across 9 Python/NumPy matrix combinations (Python 3.9–3.14; NumPy 1.24.0–2.6.0, with the 1.24.0 floor on Python 3.9–3.11); Python 3.9 runs on `ubuntu-22.04`. |
-| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.1-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. `1.0.1` is published and verified on TestPyPI; production PyPI publication is pending. |
+| Python 3.9–3.14 support | Verified | The 1.0.1 matrix passed the full 830-test suite, 8 examples and compatibility smoke in local Docker and remote GitHub Actions CI across 9 Python/NumPy combinations; the 1.0.2 tree runs 875 tests locally and the same CI matrix on release. Python 3.9 runs on `ubuntu-22.04`. |
+| pip install / wheel / sdist | Verified | Pure-Python wheel (`neuralpy_framework-1.0.2-py3-none-any.whl`) with `py.typed` and `LICENSE`; minimal sdist; both pass `twine check` and clean-venv installs. `1.0.2` is released to TestPyPI with production PyPI publication intentionally disabled. |
+| Benchmark-driven performance | Implemented | Chunked optimizer updates, fused loss fast paths, streaming classification evaluation, and wide-output Dense fast paths; see [Benchmarks](docs/benchmarks.md). |
 | PyTorch baseline comparison | Optional | Benchmark script skips gracefully when PyTorch is absent. |
 
 ---

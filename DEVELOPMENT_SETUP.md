@@ -11,7 +11,7 @@ the current test suite.
 | Python | 3.14.4 (`.venv/bin/python`) |
 | NumPy | 2.5.5 |
 | pytest | 9.2.0 |
-| NeuralPy | 1.0.1, installed editable from this checkout |
+| NeuralPy | 1.0.2, installed editable from this checkout |
 
 `pyproject.toml` declares `requires-python = ">=3.9"`, classifiers for Python
 3.9–3.14, and the single runtime dependency `numpy>=1.24`. CI in
@@ -30,10 +30,10 @@ From the repository root:
 .venv/bin/python --version
 .venv/bin/python -c "import numpy, pytest, neuralpy; print(numpy.__version__, pytest.__version__, neuralpy.__version__)"
 .venv/bin/python -m pip show neuralpy-framework  # editable project location
-.venv/bin/python -m pytest -q                    # 830 passed in ~6 s
+.venv/bin/python -m pytest -q                    # 875 passed in ~6 s
 ```
 
-The documented reference result is **830 passed** (about 6 seconds on the
+The documented reference result is **875 passed** (about 6 seconds on the
 development machine). Because the package is installed editable, source edits
 take effect immediately without reinstalling.
 
@@ -148,7 +148,7 @@ sdist. The wheel likewise contains only the `neuralpy/` package, `py.typed`,
 license and metadata. `docs/PACKAGING_AND_DISTRIBUTION.md` documents the exact
 contents.
 
-`tests/test_packaging.py` verifies the version (`1.0.1`), `py.typed`, public
+`tests/test_packaging.py` verifies the version (`1.0.2`), `py.typed`, public
 exports, registries, `pyproject.toml` metadata (distribution name
 `neuralpy-framework`, import package `neuralpy`), required docs, example and
 benchmark syntax, and the untouched legacy Iris fixtures. Run it after changing
@@ -160,8 +160,8 @@ metadata, exports or docs.
 .venv/bin/python -m pip install ".[build]"
 .venv/bin/python -m build
 .venv/bin/python -m twine check dist/*
-# -> dist/neuralpy_framework-1.0.1-py3-none-any.whl
-# -> dist/neuralpy_framework-1.0.1.tar.gz
+# -> dist/neuralpy_framework-1.0.2-py3-none-any.whl
+# -> dist/neuralpy_framework-1.0.2.tar.gz
 ```
 
 This is optional for normal contributions. The wheel is pure Python
@@ -169,7 +169,7 @@ This is optional for normal contributions. The wheel is pure Python
 
 ## First contribution checklist
 
-- [ ] `.venv/bin/python -m pytest -q` passes (830 tests at v1.0.1).
+- [ ] `.venv/bin/python -m pytest -q` passes (875 tests at v1.0.2).
 - [ ] Read [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) and
       [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
 - [ ] For extensions follow

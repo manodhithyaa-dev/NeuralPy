@@ -168,6 +168,65 @@ the load-balancing auxiliary term in their reported loss and show mild expert
 imbalance. This is a functional convergence check, not a claim that any
 variant is universally better.
 
+## 8. Optimization benchmark for v1.0.2
+
+These measurements isolate the benchmark-driven optimization work on the
+required wide-output handwritten-character workload and supporting kernels.
+The baseline artifact `benchmarks/results/optimization_baseline.json` is kept
+immutable; the final run is in `benchmarks/results/optimization_final.json`.
+Timings vary with machine load and BLAS threading.
+
+- **Environment:** Python 3.14.4, NumPy 2.5.5 (OpenBLAS), Linux x86_64,
+  16 logical CPUs.
+- **Workload:** `3072 -> (1024, 512, 256, 128) -> 117797`, Adam, batch sizes
+  16/32/64/128, controlled synthetic input.
+- **Reproduce:**
+
+  ```bash
+  .venv/bin/python benchmarks/bench_optimization.py --label final
+  ```
+
+### Required workload (baseline → final)
+
+| Batch | Step (ms) | Speedup | Loss (ms) | Fwd+Bwd (ms) | Optimizer (ms) | Samples/s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 310.1 → 138.6 | 2.24× | 18.2 → 4.2 | 178.1 → 54.8 | 162.4 → 65.5 | 51.6 → 115.5 |
+| 32 | 331.3 → 139.9 | 2.37× | 43.6 → 8.9 | 161.7 → 69.6 | 159.1 → 64.6 | 96.6 → 228.8 |
+| 64 | 437.2 → 247.8 | 1.76× | 93.9 → 18.9 | 275.4 → 99.5 | 165.7 → 66.3 | 146.4 → 258.3 |
+| 128 | 594.2 → 230.9 | 2.57× | 182.0 → 38.1 | 421.6 → 210.6 | 161.1 → 65.9 | 215.4 → 554.3 |
+
+Fresh-process memory (first-step peak / steady peak, MB):
+
+| Batch | Baseline | Final | Reduction |
+| ---: | ---: | ---: | ---: |
+| 16 | 662.5 / 373.9 | 320.1 / 29.9 | 51.7% / 92.0% |
+| 32 | 691.3 / 402.6 | 348.9 / 58.9 | 49.5% / 85.4% |
+| 64 | 748.9 / 460.1 | 406.5 / 117.0 | 45.7% / 74.6% |
+| 128 | 864.0 / 692.1 | 521.6 / 234.1 | 39.6% / 66.2% |
+
+### Kernel and secondary benchmarks
+
+| Benchmark | Baseline | Final | Speedup |
+| --- | ---: | ---: | ---: |
+| Adam `1024×1024` step | 6.91 ms | 3.35 ms | 2.06× |
+| AdamW step | 7.59 ms | 3.49 ms | 2.17× |
+| Adam AMSGrad step | 7.51 ms | 3.86 ms | 1.95× |
+| RMSProp step | 4.94 ms | 2.83 ms | 1.75× |
+| RMSProp centered+momentum | 8.43 ms | 4.64 ms | 1.82× |
+| SGD momentum / Nesterov | 2.24 / 3.22 ms | 1.29 / 1.47 ms | 1.74× / 2.19× |
+| Dense `128→117797` forward | 47.57 ms | 20.53 ms | 2.32× |
+| Dense `128→117797` fwd+bwd | 144.47 ms | 72.20 ms | 2.00× |
+| Training benchmark | 0.0603 s (101.9k samples/s) | 0.0545 s (112.7k samples/s) | 1.11× |
+| MoE `group_assignments` | 1.50 ms | 0.345 ms | 4.34× |
+
+MoE sparse forward+backward and threaded parallel benchmarks showed no
+consistent additional speedup and are reported in the JSON artifacts rather
+than claimed as gains. Optimizer transient peak allocation dropped from
+8–32 MB to about 1 MB for all tested optimizers. Full-scale handwriting
+training (330,396 rows × 117,797 classes) was not executed because a single
+full prediction matrix would require roughly 39 GB; loader equivalence,
+memory-saving shuffle and mini-dataset end-to-end checks were used instead.
+
 ## Optional PyTorch baseline
 
 `benchmarks/bench_pytorch_baseline.py` builds the same `32 -> 256 -> 128 -> 2`

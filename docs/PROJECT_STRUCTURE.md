@@ -1,6 +1,6 @@
 # Project Structure
 
-This page maps the actual NeuralPy 1.0.1 repository layout so contributors
+This page maps the actual NeuralPy 1.0.2 repository layout so contributors
 know where code, tests, examples and documentation belong. It reflects the
 source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 
@@ -18,7 +18,7 @@ source tree plus `pyproject.toml`/`MANIFEST.in` in this checkout.
 ├── .gitignore                     # virtualenvs, caches, build outputs, checkpoints
 ├── docs/                          # Markdown guides (including this file)
 ├── neuralpy/                      # installable Python package
-├── tests/                         # pytest suite (830 tests at v1.0.1)
+├── tests/                         # pytest suite (875 tests at v1.0.2)
 ├── examples/                      # runnable example scripts
 ├── benchmarks/                    # benchmark scripts and recorded JSON results
 ├── legacy/                        # untouched original implementation + Iris fixtures
@@ -36,7 +36,7 @@ The distribution name is `neuralpy-framework` and the import package is
 
 ```text
 neuralpy/
-├── __init__.py               # re-exports 249 public names; __version__ = "1.0.1"
+├── __init__.py               # re-exports 249 public names; __version__ = "1.0.2"
 ├── py.typed                  # PEP 561 marker
 ├── core/                     # parameter.py, layer.py, model.py, operations.py,
 │                             # initialization.py, gradients.py, serialization.py
@@ -143,7 +143,7 @@ build on core; architectures, training, parallel, profiling and data compose
 them. There is no autodiff engine: every backward pass is hand-written.
 
 The top-level `neuralpy/__init__.py` imports and re-exports public symbols
-from all subpackages and defines `__all__` (249 names at 1.0.1). Each subpackage
+from all subpackages and defines `__all__` (249 names at 1.0.2). Each subpackage
 defines its own `__all__`; `tests/test_packaging.py` asserts names are unique,
 importable, and also present at the top level.
 
@@ -153,16 +153,18 @@ importable, and also present at the top level.
   `test_losses_optimizers.py`, `test_architectures.py`, `test_moe.py`,
   `test_training.py`, `test_data.py`, `test_parallel.py`, `test_profiling.py`,
   `test_utils.py`, `test_packaging.py`, `test_audit_regressions.py`,
-  `test_remediation_regressions.py`, `test_integration_remediation.py` and
-  `test_final_remediation.py`. See
+  `test_remediation_regressions.py`, `test_integration_remediation.py`,
+  `test_final_remediation.py`, `test_optimization_regressions.py` and
+  `test_rebranding.py`. See
   [TESTING_GUIDE.md](TESTING_GUIDE.md).
 - `examples/`: eight scripts (`classification_mlp.py`, `regression_mlp.py`,
   `cnn_demo.py`, `autoencoder_vae.py`, `moe_demo.py`, `parallel_training.py`,
   `pruning_quantization_profiling.py`, `iris_legacy.py`); each has a `main()`
   and a `__main__` guard (checked by `test_packaging.py`).
 - `benchmarks/`: `common.py`, `bench_moe.py`, `bench_parallel.py`,
-  `bench_pytorch_baseline.py` (skips without PyTorch), `run_all.py`, and
-  `results/all_benchmarks.json`.
+  `bench_pytorch_baseline.py` (skips without PyTorch), `run_all.py`,
+  `bench_optimization.py`, and JSON reports under `results/` (including the
+  immutable `optimization_baseline.json` and `optimization_final.json`).
 - `legacy/`: untouched `neural_network.py` and `main.py` plus `iris_model.npz`
   and `iris_preprocessing.npz`. Tests assert the legacy scripts do not import
   `neuralpy` and that `NeuralNetwork` reproduces the legacy Iris logits.

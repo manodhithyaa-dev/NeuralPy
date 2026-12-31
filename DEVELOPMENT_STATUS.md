@@ -1,11 +1,27 @@
 # NeuralPy Development Status
 
-**Status:** Phase 13 complete; `v1.0.1` tagged, published to TestPyPI and verified; remote CI and release workflows passed; production PyPI publication not completed.
-**Version:** 1.0.1 (tagged `v1.0.1`, published on TestPyPI; production PyPI pending approval)
-**Last verified:** 2026-12-29
+**Status:** Phase 14 complete; `v1.0.2` performance release tagged and published to TestPyPI; remote CI/release verification tracked below; production PyPI publication intentionally disabled.
+**Version:** 1.0.2 (tagged `v1.0.2`, published on TestPyPI; production PyPI disabled via `ENABLE_PRODUCTION_PYPI` guard)
+**Last verified:** 2026-12-31
 **Environment used:** Python 3.14.4 (`.venv`), NumPy 2.5.5, pytest 9.2.0,
 Linux x86_64 (16 logical CPUs, OpenBLAS), setuptools 84.2.1, build 1.6.1;
 local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
+
+> **v1.0.2 release update (2026-12-31):** performance-focused patch release on
+> top of `v1.0.1`. Added chunked/in-place optimizer updates, fused/chunked loss
+> and activation paths, Dense fast paths, deterministic MoE dispatch and
+> streaming classification evaluation; preserved public API and serialization
+> contracts. Local verification: **875 passed** (45 new optimization regression
+> tests), all 8 examples, clean wheel/sdist smoke tests, and baseline-vs-final
+> numerical equivalence checks. Benchmarks show **1.76×–2.57×** workload step
+> speedups, **40%–52%** lower first-step peak memory, and **66%–92%** lower
+> steady peak memory. Release artifacts are published to TestPyPI; production
+> PyPI publication is intentionally disabled by the `ENABLE_PRODUCTION_PYPI`
+> repository-variable guard. See [CHANGELOG.md](CHANGELOG.md),
+> [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md),
+> [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and
+> [docs/benchmarks.md](docs/benchmarks.md). Sections below are historical
+> release/pre-release records unless noted.
 
 > **v1.0.1 release update (2026-12-29):** the `v1.0.1` tag was pushed at
 > commit `64a0c5c`. The remote CI compatibility workflow passed all 9

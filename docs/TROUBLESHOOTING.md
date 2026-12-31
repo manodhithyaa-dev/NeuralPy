@@ -13,7 +13,7 @@ then open an issue with a minimal reproduction and environment details.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `ModuleNotFoundError: No module named 'neuralpy'` | Wrong interpreter/environment, or package not installed | Activate the venv, run `python -m pip show neuralpy-framework`, install with `pip install -e .` or the TestPyPI command in [Installation](INSTALLATION.md). |
-| `No matching distribution found for neuralpy-framework==1.0.1` | Querying production PyPI, where 1.0.1 is not published | Use the TestPyPI index flags in [Installation](INSTALLATION.md). |
+| `No matching distribution found for neuralpy-framework==1.0.2` | Querying production PyPI, where 1.0.2 is not published | Use the TestPyPI index flags in [Installation](INSTALLATION.md). |
 | `RuntimeError: Model must be compiled before training` | `Sequential(layers)` with no optimizer/loss | Call `model.compile(optimizer=..., loss=...)` or pass `loss=`/`optimizer=` to the constructor. |
 | `ValueError: y is required for training` | `fit(X)` on a model that is not self-supervised | Pass `y`, or use `Autoencoder`/`DenoisingAutoencoder`/`VariationalAutoencoder`. |
 | `fit` rejects a `DataLoader` | `fit` takes arrays, not loaders | Pass NumPy arrays, or iterate the loader and call `model.train_step(xb, yb)`. |
@@ -40,9 +40,9 @@ then open an issue with a minimal reproduction and environment details.
 2. Install the package into that same interpreter:
    ```bash
    python -m pip install -e .          # from a checkout
-   # or TestPyPI release 1.0.1:
+   # or TestPyPI release 1.0.2:
    python -m pip install --index-url https://test.pypi.org/simple/ \
-     --extra-index-url https://pypi.org/simple/ neuralpy-framework==1.0.1
+     --extra-index-url https://pypi.org/simple/ neuralpy-framework==1.0.2
    ```
 3. Remember the **distribution** name is `neuralpy-framework` and the
    **import** name is `neuralpy`.

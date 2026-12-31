@@ -1,11 +1,11 @@
 # Testing Guide
 
-NeuralPy 1.0.1 uses **pytest** only. The suite lives in `tests/` and the
+NeuralPy 1.0.2 uses **pytest** only. The suite lives in `tests/` and the
 reference run in this checkout is:
 
 ```bash
 .venv/bin/python -m pytest -q
-# 830 passed in ~6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
+# 875 passed in ~6.6 s (Python 3.14.4, NumPy 2.5.5, pytest 9.2.0)
 ```
 
 `pyproject.toml` sets `testpaths = ["tests"]`, `addopts = "-ra"` and
@@ -48,8 +48,9 @@ work without an editable install) and provides:
 | `test_remediation_regressions.py` | Focused tests for nine remediation defects (`BUG-001` … `BUG-009`), including RNG isolation, serialization, gradient-check ReLU kinks and summary counts. |
 | `test_integration_remediation.py` | Cross-component and robustness tests: MoE+dropout+seed reproducibility, validation frequency+callbacks, serialization, concurrency/thread safety, process-pool behavior, numerical edge cases. |
 | `test_final_remediation.py` | Final F-01/F-04/F-05–F-08 matrices: softmax/log-softmax dtype, extreme values, NaN/Inf propagation; callback/early-stopping restoration precedence; scheduler load, empty batches, live state views and config reinitialization. |
+| `test_optimization_regressions.py` | Equivalence and chunk-path coverage for streaming evaluation, Tanh/GELU blocks, regression/BCE/CE fast paths, Dense direct-output handling, chunked Adam/AdamW/RMSProp/SGD updates, AMSGrad first-step state, and MoE grouping. |
 
-The four regression/integration modules are part of the 830-test total and
+The regression, integration, and optimization modules are part of the 875-test total and
 should be run when touching core behavior, RNG, serialization, optimizers or
 parallel paths.
 

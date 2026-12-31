@@ -7,13 +7,13 @@ architectures with explicit `forward`/`backward` methods—no PyTorch,
 TensorFlow, JAX, or autograd engine. It is designed for learning, small
 experiments, deterministic CPU workflows, and readable extension.
 
-**Version:** `1.0.1` · **Distribution:** `neuralpy-framework` · **Import:**
+**Version:** `1.0.2` · **Distribution:** `neuralpy-framework` · **Import:**
 `neuralpy` · **Python:** `>=3.9` (tested 3.9–3.14) · **NumPy:** `>=1.24`
 (tested 1.24.0–2.6.0) · **License:** MIT
 
-> **Release status:** `1.0.1` is tagged `v1.0.1`, published to **TestPyPI**,
-> and verified with clean wheel/sdist installs. Production PyPI publication
-> has not been completed. See [Installation](docs/INSTALLATION.md).
+> **Release status:** `1.0.2` is tagged `v1.0.2` and published to **TestPyPI**.
+> Production PyPI publication is intentionally disabled for this release. See
+> [Installation](docs/INSTALLATION.md) and [Changelog](CHANGELOG.md).
 
 ---
 
@@ -27,6 +27,9 @@ experiments, deterministic CPU workflows, and readable extension.
   early stopping, metrics, and checkpoint/resume.
 - **Safe `.npz` archives.** Models save JSON metadata plus named arrays without
   pickle, and pruning masks/optimizer state round-trip.
+- **Benchmarked performance.** Chunked optimizer updates, fused loss paths,
+  wide-output Dense fast paths, and streaming evaluation reduce CPU time and
+  memory in measured workloads.
 - **Honest scope.** Limitations are documented up front rather than hidden.
 
 ---
@@ -35,16 +38,16 @@ experiments, deterministic CPU workflows, and readable extension.
 
 Requires Python `>=3.9` and `numpy>=1.24`.
 
-### From TestPyPI (current 1.0.1 release)
+### From TestPyPI (current 1.0.2 release)
 
 ```bash
 python -m pip install \
   --index-url https://test.pypi.org/simple/ \
   --extra-index-url https://pypi.org/simple/ \
-  neuralpy-framework==1.0.1
+  neuralpy-framework==1.0.2
 ```
 
-Production PyPI has not been published for 1.0.1; use TestPyPI or a local
+Production PyPI publication is disabled for 1.0.2; use TestPyPI or a local
 checkout. See [Installation](docs/INSTALLATION.md) for virtual environments,
 verification, and troubleshooting.
 
@@ -63,8 +66,8 @@ pip install .
 python -m pip install ".[build]"
 python -m build
 python -m twine check dist/*
-# dist/neuralpy_framework-1.0.1-py3-none-any.whl and .tar.gz
-pip install dist/neuralpy_framework-1.0.1-py3-none-any.whl
+# dist/neuralpy_framework-1.0.2-py3-none-any.whl and .tar.gz
+pip install dist/neuralpy_framework-1.0.2-py3-none-any.whl
 ```
 
 The distribution name is `neuralpy-framework` (the PyPI name `neuralpy` is
@@ -74,7 +77,7 @@ occupied by an unrelated project); the import name remains `neuralpy`:
 import neuralpy as nf
 from neuralpy import MLP
 from neuralpy.layers import Dense, ReLU
-print(nf.__version__)   # 1.0.1
+print(nf.__version__)   # 1.0.2
 ```
 
 ---
@@ -229,16 +232,18 @@ environments.
 
 ```bash
 python -m compileall -q neuralpy
-python -m pytest -q                    # 830 tests in the reference environment
+python -m pytest -q                    # 875 tests in the reference environment
 for example in examples/*.py; do python "$example"; done
 python benchmarks/run_all.py
+.venv/bin/python benchmarks/bench_optimization.py --label current
 ```
 
 CI runs compile checks, the test suite, all examples, a compatibility smoke
 check, and clean wheel/sdist smoke installs across a Python 3.9–3.14 / NumPy
-1.24.0–latest compatible matrix; the `v1.0.1` release workflow passed build and
-TestPyPI publication. See the [Testing Guide](docs/TESTING_GUIDE.md),
-[Benchmarks](docs/benchmarks.md), and [Development Setup](DEVELOPMENT_SETUP.md).
+1.24.0–latest compatible matrix; the `v1.0.2` release workflow publishes to
+TestPyPI with production publication explicitly disabled. See the
+[Testing Guide](docs/TESTING_GUIDE.md), [Benchmarks](docs/benchmarks.md), and
+[Development Setup](DEVELOPMENT_SETUP.md).
 
 Contributions are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md),
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and

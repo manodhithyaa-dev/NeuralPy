@@ -11,13 +11,13 @@ the library.
 
 | Item | Value |
 | --- | --- |
-| Current version | `1.0.1` |
+| Current version | `1.0.2` |
 | Distribution name | `neuralpy-framework` |
 | Python import name | `neuralpy` |
 | Python versions | `>=3.9` (verified on 3.9–3.14) |
 | Runtime dependency | `numpy>=1.24` (verified with 1.24.0–2.6.0 across the matrix) |
 | License | MIT |
-| Current release channel | `1.0.1` is published on TestPyPI; production PyPI publication has not been completed |
+| Current release channel | `1.0.2` is published on TestPyPI; production PyPI publication is intentionally disabled for this release |
 
 See [Installation](INSTALLATION.md) for exact install commands and
 [Compatibility](COMPATIBILITY.md) for the verified environment matrix.
@@ -160,16 +160,16 @@ print(model.predict(X[200:]).shape)   # (56, 2) raw logits
 
 ## Compatibility and release status at a glance
 
-- **Python:** 3.9, 3.10, 3.11, 3.12, 3.13, and 3.14 are supported and verified
-  in the 1.0.1 compatibility matrix.
+- **Python:** 3.9, 3.10, 3.11, 3.12, 3.13, and 3.14 are supported and were
+  verified across the 1.0.1 compatibility matrix; the 1.0.2 release runs the
+  same CI matrix.
 - **NumPy:** declared minimum `>=1.24`; tested across 1.24.0–2.6.0. NumPy 1.24
   is exercised on Python 3.9–3.11 because NumPy 1.24 does not support Python
   3.12+.
 - **Platform:** pure Python (`py3-none-any`), with no compiled extensions.
-- **Release artifacts:** `neuralpy-framework` 1.0.1 is available on TestPyPI.
-  Production PyPI publication is pending and has not been performed. Install
-  from TestPyPI or from a local checkout until the production release is
-  approved.
+- **Release artifacts:** `neuralpy-framework` 1.0.2 is available on TestPyPI.
+  Production PyPI publication is disabled for this release. Install from
+  TestPyPI or from a local checkout.
 
 For details, see [Compatibility](COMPATIBILITY.md) and
 [Packaging and Distribution](PACKAGING_AND_DISTRIBUTION.md).

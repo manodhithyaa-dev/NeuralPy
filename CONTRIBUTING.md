@@ -1,6 +1,6 @@
 # Contributing to NeuralPy
 
-NeuralPy 1.0.1 is a pure-NumPy neural-network framework with an explicit
+NeuralPy 1.0.2 is a pure-NumPy neural-network framework with an explicit
 `forward`/`backward` design and **no autodiff engine**. Contributions are
 welcome: bug fixes, regression tests, documentation, examples, and new
 layers/optimizers. Because the stack is small and readable, every change should
@@ -48,7 +48,7 @@ be easy to follow, numerically verified, and covered by tests.
 ```bash
 # from the repository root; the project virtualenv already exists at .venv
 .venv/bin/python -m pip install -e ".[dev]"   # editable install + pytest
-.venv/bin/python -m pytest -q                  # reference run: 830 passed
+.venv/bin/python -m pytest -q                  # reference run: 875 passed
 ```
 
 The recorded reference environment is Python 3.14.4, NumPy 2.5.5 and pytest

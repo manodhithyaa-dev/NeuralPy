@@ -7,6 +7,75 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 The current version is declared in [`pyproject.toml`](pyproject.toml) and exposed
 as `neuralpy.__version__`.
 
+## [1.0.2] — 2026-12-31
+
+Performance-focused patch release on top of `1.0.1`. It preserves every public
+API signature, default, return type, numerical contract and serialization /
+checkpoint format. The release is published to **TestPyPI** as
+`neuralpy-framework==1.0.2`; production PyPI publication is intentionally
+disabled for this release via the `ENABLE_PRODUCTION_PYPI` workflow guard.
+The `[1.0.1]` and `[1.0.0]` entries below are retained as historical records.
+
+### Changed
+
+- **Benchmark-driven hot-path optimizations.** Optimized CPU paths across
+  Dense layers, activations, losses, optimizers, MoE routing/dispatch,
+  parallel state synchronization and the trainer while keeping the NumPy CPU
+  backend as the sole runtime dependency.
+  - Dense forward/backward now use `np.dot` with safe in-place bias addition
+    and a direct zero-gradient matmul-out path when dtypes match.
+  - `Sigmoid`, `softmax`/`log_softmax`, `Tanh`, and `GELU` use stable
+    in-place/elementwise formulations; `Tanh`/`GELU` backward paths are
+    cache-blocked without changing results.
+  - `MSE`, `MAE`, `Huber`, `BinaryCrossEntropy` and `CrossEntropy` use
+    in-place and chunked/fused paths, including an integer-label fused
+    cross-entropy path with non-finite fallback.
+  - `SGD`, `RMSProp`, `Adam`, `AdamW` and base weight decay use cache-sized
+    chunked updates, reducing transient allocations from 8–32 MB to ~1 MB on
+    a `1024×1024` float64 parameter in the benchmark.
+- **Streaming classification evaluation.** `evaluate_predictions` streams
+  `Accuracy`/`BinaryAccuracy` batch statistics instead of concatenating all
+  model outputs, avoiding multi-gigabyte prediction materialization for wide
+  classification outputs. Custom/regression metrics retain the full-prediction
+  fallback and all existing metric semantics and validation are preserved.
+- **MoE and parallel cleanup.** Deterministic grouping avoids repeated full
+  scans for integer expert assignments, router forward uses dot products, and
+  parallel state synchronization avoids unnecessary copies.
+
+### Added
+
+- [`benchmarks/bench_optimization.py`](benchmarks/bench_optimization.py) and
+  JSON artifacts under `benchmarks/results/` (`optimization_baseline.json`
+  retained unchanged, plus staged and final measurements) for the required
+  `3072 -> (1024, 512, 256, 128) -> 117797` workload, optimizer/dense
+  microbenchmarks, memory, MoE, training and parallel timing.
+- [`tests/test_optimization_regressions.py`](tests/test_optimization_regressions.py)
+  with 45 tests comparing fast/chunked paths against reference formulations and
+  covering streaming evaluation, loss/activation/Dense equivalence, optimizer
+  trajectories (including AMSGrad first-step state), and MoE grouping ordering.
+- Expanded performance documentation in [`docs/benchmarks.md`](docs/benchmarks.md)
+  and release/version metadata for `1.0.2`.
+
+### Performance summary (documented benchmark environment)
+
+- Required workload step time improved **1.76×–2.57×** across batch sizes
+  16/32/64/128; throughput increased from `51.6/96.6/146.4/215.4` to
+  `115.5/228.8/258.3/554.3` samples/s.
+- Workload loss time improved **4.3×–5.0×**; optimizer step improved
+  **2.45×–2.5×**; first-step peak memory dropped **40%–52%** and steady peak
+  memory **66%–92%**.
+- Optimizer microbenchmarks improved **1.25×–2.19×**; wide-output Dense
+  `128→117797` improved **2.32×** forward and **2.00×** forward+backward.
+- Numerical equivalence checks and the full test suite (**875 passed**)
+  confirmed preserved behavior and serialization compatibility.
+
+### Documentation and release
+
+- Updated current-version references, TestPyPI install commands, compatibility,
+  testing, packaging, release and benchmark documentation for `1.0.2`.
+- Added an explicit opt-in guard (`ENABLE_PRODUCTION_PYPI == 'true'`) on the
+  `publish-pypi` job so this release cannot publish to production PyPI.
+
 ## [1.0.1] — 2026-12-29
 
 Patch release containing the final remediation pass after the historical

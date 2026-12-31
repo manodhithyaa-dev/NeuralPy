@@ -292,6 +292,6 @@ which `Profiler.profile_layers` can profile per layer.
 
 ## Top-level exports
 
-`neuralpy.__version__ == "1.0.1"` and `neuralpy.__all__` re-exports all
+`neuralpy.__version__ == "1.0.2"` and `neuralpy.__all__` re-exports all
 public names from the sub-packages listed above (249 names). Each sub-package
 defines its own `__all__`.

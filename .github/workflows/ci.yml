@@ -89,7 +89,7 @@ jobs:
           resolved_numpy = np.__version__
           print("Python", __import__("sys").version.split()[0], "NumPy", resolved_numpy)
           assert nf.__name__ == "neuralpy"
-          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.1"
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.2"
 
           # Dense construction, forward propagation, training and prediction.
           rng = np.random.default_rng(0)
@@ -199,7 +199,7 @@ jobs:
 
           assert nf.__name__ == "neuralpy"
           assert "site-packages" in nf.__file__, nf.__file__
-          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.1"
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.2"
 
           # Dense construction, forward propagation, training and inference.
           rng = np.random.default_rng(0)
