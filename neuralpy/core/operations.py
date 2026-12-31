@@ -8,13 +8,52 @@ import numpy as np
 # ------------------------------------------------------------------ activations
 def sigmoid(x):
     """Overflow-safe logistic sigmoid."""
-    x = np.asarray(x)
-    out = np.empty_like(x, dtype=np.result_type(x, np.float64))
-    pos = x >= 0
-    out[pos] = 1.0 / (1.0 + np.exp(-x[pos]))
-    ex = np.exp(x[~pos])
-    out[~pos] = ex / (1.0 + ex)
-    return out
+    arr = np.asarray(x)
+    if not np.issubdtype(arr.dtype, np.floating):
+        arr = arr.astype(np.float64)
+    scalar = arr.ndim == 0
+    if scalar:
+        arr = arr.reshape(1)
+    dtype = np.result_type(arr, np.float64)
+    # Use exp(-|x|) so the exponential argument is never positive; this keeps
+    # the same branch formulas as the piecewise definition without fancy
+    # indexing copies of the positive/negative halves.  Cache-sized row chunks
+    # keep the intermediate arrays resident in cache.
+    chunk = max(4096, (1 << 19) // max(1, arr.dtype.itemsize))
+    if arr.flags.c_contiguous and arr.size > chunk:
+        out = np.empty(arr.shape, dtype=dtype)
+        af = arr.reshape(-1)
+        of = out.reshape(-1)
+        size = arr.size
+        tmp = np.empty(min(chunk, size), dtype=arr.dtype)
+        den = np.empty(min(chunk, size), dtype=arr.dtype)
+        for start in range(0, size, chunk):
+            stop = min(start + chunk, size)
+            n = stop - start
+            tc = tmp[:n]
+            dc = den[:n]
+            ac = af[start:stop]
+            pos = ac >= 0
+            np.abs(ac, out=tc)
+            np.negative(tc, out=tc)
+            np.exp(tc, out=tc)
+            np.add(tc, 1.0, out=dc)
+            np.divide(tc, dc, out=tc)
+            if pos.any():
+                tc[pos] = 1.0 / dc[pos]
+            of[start:stop] = tc
+        return out.reshape(()) if scalar else out
+    pos = arr >= 0
+    ex = np.abs(arr)
+    np.negative(ex, out=ex)
+    np.exp(ex, out=ex)
+    den = ex + 1.0
+    np.divide(ex, den, out=ex)
+    if pos.any():
+        ex[pos] = 1.0 / den[pos]
+    if ex.dtype != dtype:
+        ex = ex.astype(dtype)
+    return ex.reshape(()) if scalar else ex
 
 
 def softmax(x, axis: int = -1):
@@ -30,14 +69,27 @@ def softmax(x, axis: int = -1):
     x = np.asarray(x)
     if not np.issubdtype(x.dtype, np.floating):
         x = x.astype(np.float64)
+    row_max = np.max(x, axis=axis, keepdims=True)
+    # NaN and +inf both propagate into the slice maximum, so checking the
+    # (much smaller) maxima detects every poisoned slice without allocating
+    # two full-size boolean masks on the common finite path.
+    if not (np.isnan(row_max).any() or np.isposinf(row_max).any()):
+        # Fast common path: no NaN/+inf poisoning, so no safe input copy or
+        # final mask is needed.  The shifted buffer is reused in place for
+        # exp and then the normalized probabilities.
+        # A -inf maximum means the whole slice is -inf: shift by 0 so that
+        # exp(-inf) == 0 and the slice normalises to all zeros.
+        safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
+        with np.errstate(over="ignore"):
+            out = x - safe_max
+        np.exp(out, out=out)
+        denom = np.sum(out, axis=axis, keepdims=True)
+        np.divide(out, denom, out=out, where=denom > 0)
+        return out
     poison = np.any(np.isnan(x) | np.isposinf(x), axis=axis, keepdims=True)
     safe_x = np.where(poison, np.zeros_like(x), x)
     row_max = np.max(safe_x, axis=axis, keepdims=True)
-    # A -inf maximum means the whole row is -inf: shift by 0 so that
-    # exp(-inf) == 0 and the row normalises to all zeros (denominator 0).
     safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
-    # Subtracting the maximum can overflow for finite rows spanning the
-    # entire dtype range; the mathematical result underflows to 0 anyway.
     with np.errstate(over="ignore"):
         shifted = safe_x - safe_max
     e = np.exp(shifted)
@@ -57,6 +109,21 @@ def log_softmax(x, axis: int = -1):
     x = np.asarray(x)
     if not np.issubdtype(x.dtype, np.floating):
         x = x.astype(np.float64)
+    row_max = np.max(x, axis=axis, keepdims=True)
+    if not (np.isnan(row_max).any() or np.isposinf(row_max).any()):
+        # Fast common path: reuse one output buffer for shifted logits,
+        # exponentials (for the denominator) and finally the log-softmax
+        # result.  This avoids several full-size temporary arrays.
+        safe_max = np.where(np.isfinite(row_max), row_max, np.zeros_like(row_max))
+        with np.errstate(over="ignore"):
+            out = x - safe_max
+        np.exp(out, out=out)
+        denom = np.sum(out, axis=axis, keepdims=True)
+        log_denom = np.log(np.where(denom > 0, denom, 1.0))
+        with np.errstate(over="ignore"):
+            np.subtract(x, safe_max, out=out)
+        out -= log_denom
+        return out
     poison = np.any(np.isnan(x) | np.isposinf(x), axis=axis, keepdims=True)
     safe_x = np.where(poison, np.zeros_like(x), x)
     row_max = np.max(safe_x, axis=axis, keepdims=True)
@@ -169,7 +236,7 @@ def conv2d_forward(x, weight, bias=None, stride: int = 1, padding: int = 0, dila
         cols_g = im2col(x_padded[..., cs:ce], kh, kw, stride, dilation, out_h, out_w)
         group_cols.append(cols_g)
         o_slice = slice(g * out_per_group, (g + 1) * out_per_group)
-        flat_out[:, o_slice] = cols_g.reshape(-1, kh * kw * c_per_group) @ weight_2d[:, o_slice]
+        flat_out[:, o_slice] = np.dot(cols_g.reshape(-1, kh * kw * c_per_group), weight_2d[:, o_slice])
     if bias is not None:
         flat_out += bias
     cache = {
@@ -207,8 +274,8 @@ def conv2d_backward(grad, cache):
         cs, ce = g * c_per_group, (g + 1) * c_per_group
         cols_g = cache["cols"][g]
         g_out = g2d[:, o_slice]
-        dweight_2d[:, o_slice] = cols_g.reshape(-1, kh * kw * c_per_group).T @ g_out
-        dcols = g_out @ weight_2d[:, o_slice].T
+        dweight_2d[:, o_slice] = np.dot(cols_g.reshape(-1, kh * kw * c_per_group).T, g_out)
+        dcols = np.dot(g_out, weight_2d[:, o_slice].T)
         dx_padded[..., cs:ce] = col2im(dcols, (n, h, w, c_per_group), kh, kw, stride, dilation, padding, out_h, out_w)
     dx = dx_padded[:, padding : padding + h, padding : padding + w, :] if padding > 0 else dx_padded
     dbias = g2d.sum(axis=0) if cache["bias"] is not None else None

@@ -1,0 +1,82 @@
+{
+  "benchmark": "optimization_stage2",
+  "timestamp_utc": "2026-12-31T04:58:28Z",
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.5.5",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "processor": null,
+    "cpu_count": 16
+  },
+  "label": "stage2",
+  "training": {
+    "settings": {
+      "n_train": 2048,
+      "n_val": 512,
+      "epochs": 3,
+      "batch_size": 64
+    },
+    "run": {
+      "train_samples": 2048,
+      "val_samples": 512,
+      "epochs": 3,
+      "batch_size": 64,
+      "total_s": 0.0492945759997383,
+      "samples_per_s": 124638.45920964242,
+      "first_loss": 0.18081941603758367,
+      "final_loss": 0.00022986769524536147,
+      "val_loss": 0.00021157012246921832,
+      "val_accuracy": 1.0,
+      "history_length": 3,
+      "deterministic_seeded_fit": true,
+      "repeat_history_equal": true
+    }
+  },
+  "moe": {
+    "settings": {
+      "tokens": 1024,
+      "repeats": 5
+    },
+    "run": {
+      "tokens": 1024,
+      "experts": 8,
+      "top_k": 2,
+      "forward_backward_ms": 3.7160760000915616,
+      "samples_per_s": 275559.4880122929,
+      "group_assignments_4096x2_64experts_ms": 1.367022399972484,
+      "num_groups": 64
+    }
+  },
+  "parallel": {
+    "run": {
+      "single_predict_ms": 2.3922246667401246,
+      "single_predict_samples_per_s": 856106.8817966841,
+      "inference_thread": [
+        {
+          "workers": 2,
+          "ms": 2.202733333433571,
+          "samples_per_s": 929753.9420296618
+        },
+        {
+          "workers": 4,
+          "ms": 2.057908000097086,
+          "samples_per_s": 995185.4018271862
+        }
+      ],
+      "data_parallel_thread": [
+        {
+          "workers": 2,
+          "train_s": 0.018314391999410873,
+          "samples_per_s": 111824.62404790064
+        },
+        {
+          "workers": 4,
+          "train_s": 0.03471699300007458,
+          "samples_per_s": 58991.2841816571
+        }
+      ]
+    }
+  },
+  "elapsed_s": 0.2746486919995732
+}

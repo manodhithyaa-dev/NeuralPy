@@ -1,0 +1,161 @@
+{
+  "benchmark": "optimization_stage4",
+  "timestamp_utc": "2026-12-31T05:14:38Z",
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.5.5",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "processor": null,
+    "cpu_count": 16
+  },
+  "label": "stage4",
+  "workload": {
+    "settings": {
+      "input_dim": 3072,
+      "hidden_dims": [
+        1024,
+        512,
+        256,
+        128
+      ],
+      "output_dim": 117797,
+      "batch_sizes": [
+        16,
+        32,
+        64,
+        128
+      ],
+      "repeats": 2,
+      "params": 19031589
+    },
+    "runs": [
+      {
+        "batch_size": 16,
+        "forward_ms": 7.694889499362034,
+        "loss_ms": 4.170817000158422,
+        "forward_backward_ms": 53.491188500629505,
+        "optimizer_step_ms": 65.24020500000915,
+        "training_step_ms": 184.09180549951998,
+        "samples_per_s": 86.91315703371555
+      },
+      {
+        "batch_size": 32,
+        "forward_ms": 14.031775499461219,
+        "loss_ms": 8.77885649970267,
+        "forward_backward_ms": 65.3738480004904,
+        "optimizer_step_ms": 64.74365499980195,
+        "training_step_ms": 189.47537299936812,
+        "samples_per_s": 168.88738358681957
+      },
+      {
+        "batch_size": 64,
+        "forward_ms": 59.65331349943881,
+        "loss_ms": 20.05769249990408,
+        "forward_backward_ms": 106.49584649945609,
+        "optimizer_step_ms": 63.02535899885697,
+        "training_step_ms": 161.2820259997534,
+        "samples_per_s": 396.8204119664138
+      },
+      {
+        "batch_size": 128,
+        "forward_ms": 45.70951000005152,
+        "loss_ms": 34.64621599960083,
+        "forward_backward_ms": 151.05225000024802,
+        "optimizer_step_ms": 64.75885399959225,
+        "training_step_ms": 220.3915105001215,
+        "samples_per_s": 580.7846214653964
+      }
+    ]
+  },
+  "dense": {
+    "settings": {
+      "batch_size": 64,
+      "repeats": 3
+    },
+    "runs": [
+      {
+        "n_in": 3072,
+        "n_out": 1024,
+        "forward_ms": 1.3982153329076634,
+        "forward_backward_ms": 10.183391665729383
+      },
+      {
+        "n_in": 1024,
+        "n_out": 512,
+        "forward_ms": 2.5156366664305096,
+        "forward_backward_ms": 0.9905576662276872
+      },
+      {
+        "n_in": 512,
+        "n_out": 256,
+        "forward_ms": 0.1017393327250223,
+        "forward_backward_ms": 0.3818489997987247
+      },
+      {
+        "n_in": 256,
+        "n_out": 128,
+        "forward_ms": 0.04948999958287459,
+        "forward_backward_ms": 0.16559333259162182
+      },
+      {
+        "n_in": 128,
+        "n_out": 117797,
+        "forward_ms": 19.23915033391192,
+        "forward_backward_ms": 61.40984366660026
+      }
+    ]
+  },
+  "optimizers": {
+    "settings": {
+      "shape": [
+        1024,
+        1024
+      ],
+      "repeats": 3
+    },
+    "runs": [
+      {
+        "optimizer": "sgd",
+        "step_ms": 0.7571229998575291,
+        "peak_mb": 1.0014266967773438
+      },
+      {
+        "optimizer": "sgd_momentum",
+        "step_ms": 1.2050599998474354,
+        "peak_mb": 1.0015792846679688
+      },
+      {
+        "optimizer": "sgd_nesterov",
+        "step_ms": 1.745071998811909,
+        "peak_mb": 1.0015792846679688
+      },
+      {
+        "optimizer": "rmsprop",
+        "step_ms": 2.7466280007502064,
+        "peak_mb": 1.0017929077148438
+      },
+      {
+        "optimizer": "rmsprop_centered_momentum",
+        "step_ms": 4.4969390000915155,
+        "peak_mb": 1.00225830078125
+      },
+      {
+        "optimizer": "adam",
+        "step_ms": 3.4189589987363433,
+        "peak_mb": 1.001983642578125
+      },
+      {
+        "optimizer": "adam_amsgrad",
+        "step_ms": 3.8545140014321078,
+        "peak_mb": 1.002197265625
+      },
+      {
+        "optimizer": "adamw",
+        "step_ms": 3.393570999833173,
+        "peak_mb": 1.0020065307617188
+      }
+    ]
+  },
+  "elapsed_s": 7.557656091999888
+}

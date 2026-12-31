@@ -92,7 +92,10 @@ class InferenceParallel:
             return np.asarray(self.model.predict(arr, batch_size=batch_size))
 
         splits = shard_indices(n, self.num_workers)
-        state = {name: np.array(value, copy=True) for name, value in self.model.state_dict().items()}
+        # ``state_dict`` returns views of the master parameters; replicas and
+        # process workers copy values during loading/serialisation, so an
+        # extra master-side deep copy would only add latency and memory churn.
+        state = self.model.state_dict()
         if self.backend_name == "thread":
             for replica in self._replicas:
                 replica.load_state_dict(state, strict=True)

@@ -253,6 +253,34 @@ def compute_metrics(y_true, y_pred, loss_fn=None, metrics=None) -> dict:
     return results
 
 
+
+def _try_streaming_metric_plan(metrics, loss_fn):
+    """Return resolved metrics when every one can be accumulated per batch.
+
+    Accuracy/BinaryAccuracy only need the per-batch correct count, so the
+    evaluation loop can avoid retaining the full prediction matrix (which can
+    be gigabytes for wide classifiers).  Return ``None`` for any other metric
+    specification so the caller falls back to the exact full-concatenation
+    path and preserves custom metric semantics and errors.
+    """
+    try:
+        if metrics is None:
+            objs = default_metrics_for_loss(loss_fn)
+        elif isinstance(metrics, (str, Metric)) or (
+            callable(metrics) and not isinstance(metrics, (list, tuple))
+        ):
+            objs = [get_metric(metrics)]
+        elif isinstance(metrics, (list, tuple)):
+            objs = [get_metric(m) for m in metrics]
+        else:
+            return None
+    except Exception:
+        return None
+    if all(type(m) is Accuracy or type(m) is BinaryAccuracy for m in objs):
+        return objs
+    return None
+
+
 # ---------------------------------------------------------------- evaluation
 def evaluate_predictions(model, x, y, batch_size=None, metrics=None, return_dict=True):
     """Shared evaluation loop used by ``Model.evaluate`` and ``Trainer.evaluate``."""
@@ -275,10 +303,19 @@ def evaluate_predictions(model, x, y, batch_size=None, metrics=None, return_dict
     n = x.shape[0]
     bs = batch_size or n
 
+    # For return_dict=False predictions are not needed at all; for common
+    # classification metrics only per-batch match counts are needed.  Avoid
+    # materialising/conatenating the full (N, C) prediction matrix in both
+    # cases (it can be tens of gigabytes for wide classifiers).
+    plan = _try_streaming_metric_plan(metrics, model.loss_fn) if return_dict else None
+    streaming = bool(return_dict and plan is not None)
+    outputs = [] if (return_dict and not streaming) else None
+    if streaming:
+        metric_counts = [0] * len(plan)
+
     modes = [(m, m.training) for m in model.modules()]
     model.eval()
     try:
-        outputs = []
         data_total = 0.0
         aux_total = 0.0
         for start in range(0, n, bs):
@@ -288,11 +325,51 @@ def evaluate_predictions(model, x, y, batch_size=None, metrics=None, return_dict
             loss_value, _ = model.compute_loss(pred, yb)
             data_total += float(loss_value) * xb.shape[0]
             aux_total += float(model.total_auxiliary_loss()) * xb.shape[0]
-            outputs.append(np.asarray(pred))
+            if return_dict:
+                pred_arr = np.asarray(pred)
+                if streaming:
+                    for i, metric in enumerate(plan):
+                        if type(metric) is Accuracy:
+                            pred_labels = _labels_from_logits(pred_arr)
+                            yb_arr = np.asarray(yb)
+                            if (
+                                yb_arr.ndim != 1
+                                or pred_labels.ndim != 1
+                                or yb_arr.shape[0] != pred_labels.shape[0]
+                            ):
+                                raise ValueError(
+                                    f"accuracy_score expects matching 1-D labels, got y_true "
+                                    f"{yb_arr.shape} and y_pred {np.shape(pred_arr)}"
+                                )
+                            metric_counts[i] += int(np.count_nonzero(pred_labels == yb_arr))
+                        else:
+                            t_batch = np.asarray(yb)
+                            p_batch = pred_arr
+                            if (
+                                p_batch.shape != t_batch.shape
+                                and p_batch.ndim >= 2
+                                and p_batch.shape[-1] == 1
+                                and t_batch.shape == p_batch.shape[:-1]
+                            ):
+                                p_batch = p_batch.reshape(t_batch.shape)
+                            if p_batch.shape != t_batch.shape:
+                                raise ValueError(
+                                    f"BinaryAccuracy: shapes {t_batch.shape} and {p_batch.shape} do not match"
+                                )
+                            if t_batch.size == 0:
+                                raise ValueError("BinaryAccuracy received empty inputs")
+                            if isinstance(model.loss_fn, BinaryCrossEntropy):
+                                p_batch = sigmoid(p_batch)
+                            metric_counts[i] += int(
+                                np.count_nonzero(
+                                    (p_batch >= metric.threshold).astype(np.float64) == t_batch
+                                )
+                            )
+                else:
+                    outputs.append(pred_arr)
     finally:
         for m, mode in modes:
             object.__setattr__(m, "_training", mode)
-    y_pred = np.concatenate(outputs, axis=0) if len(outputs) > 1 else outputs[0]
     data_loss = data_total / n
     aux_loss = aux_total / n
     # Regularization is a global (non-per-sample) penalty; include it once so
@@ -304,7 +381,20 @@ def evaluate_predictions(model, x, y, batch_size=None, metrics=None, return_dict
     if not return_dict:
         return float(total_loss)
     result = {"loss": float(total_loss), "data_loss": float(data_loss), "aux_loss": float(aux_loss)}
-    result.update(compute_metrics(y, y_pred, model.loss_fn, metrics))
+    if streaming:
+        metric_results = {}
+        for metric, count in zip(plan, metric_counts):
+            base = getattr(metric, "name", None) or getattr(metric, "__name__", "metric")
+            name = base
+            suffix = 1
+            while name in metric_results:
+                suffix += 1
+                name = f"{base}_{suffix}"
+            metric_results[name] = float(count / n)
+        result.update(metric_results)
+    else:
+        y_pred = np.concatenate(outputs, axis=0) if len(outputs) > 1 else outputs[0]
+        result.update(compute_metrics(y, y_pred, model.loss_fn, metrics))
     return result
 
 

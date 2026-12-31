@@ -81,9 +81,19 @@ class Dense(Layer):
         if arr.shape[-1] == 0:
             raise ValueError("Dense input cannot have zero features")
         x2d = arr.reshape(-1, self.n_in)
-        out = x2d @ self.W.data
+        # For 2-D operands ``np.dot`` takes the direct BLAS dgemm path; it is
+        # substantially faster than the ``@``/matmul gufunc here, especially
+        # for the large output projection, while producing identical values.
+        out = np.dot(x2d, self.W.data)
         if self.use_bias:
-            out = out + self.b.data
+            # The matmul result is a fresh, C-contiguous array owned here, so
+            # broadcasting the bias in-place avoids a full output-sized copy
+            # when (as with normal parameters) no dtype promotion is needed.
+            bias = self.b.data
+            if np.result_type(out.dtype, bias.dtype) == out.dtype:
+                out += bias
+            else:
+                out = out + bias
         self._cache = (x2d, arr.shape)
         return out.reshape(arr.shape[:-1] + (self.n_out,))
 
@@ -97,10 +107,18 @@ class Dense(Layer):
                 f"Dense gradient shape mismatch: expected {in_shape[:-1] + (self.n_out,)}, got {grad.shape}"
             )
         g2d = grad.reshape(-1, self.n_out)
-        self.W.grad += x2d.T @ g2d
+        # ``np.dot`` is the direct 2-D BLAS path (see forward).
+        prod_dtype = np.result_type(x2d, g2d)
+        if self.W.grad.dtype == prod_dtype and not np.any(self.W.grad):
+            # The common fresh-gradient case: write the weight gradient
+            # straight into the preallocated parameter buffer instead of
+            # allocating a full-size temporary and adding it in a second pass.
+            np.matmul(x2d.T, g2d, out=self.W.grad)
+        else:
+            self.W.grad += np.dot(x2d.T, g2d)
         if self.use_bias:
             self.b.grad += g2d.sum(axis=0)
-        dx = g2d @ self.W.data.T
+        dx = np.dot(g2d, self.W.data.T)
         self._cache = None
         return dx.reshape(in_shape)
 

@@ -60,7 +60,7 @@ class Router(Module):
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
         x2d = arr.reshape(-1, self.input_dim)
-        logits = x2d @ self.W.data
+        logits = np.dot(x2d, self.W.data)
         if self.use_bias:
             logits = logits + self.b.data
         return logits
@@ -74,10 +74,16 @@ class Router(Module):
         if not np.issubdtype(arr.dtype, np.floating):
             arr = arr.astype(np.float64)
         x2d = arr.reshape(-1, self.input_dim)
-        logits = x2d @ self.W.data
+        logits = np.dot(x2d, self.W.data)
         if self.use_bias:
-            logits = logits + self.b.data
-        probs = softmax(logits / self.temperature, axis=-1)
+            bias = self.b.data
+            if np.result_type(logits.dtype, bias.dtype) == logits.dtype:
+                logits += bias
+            else:
+                logits = logits + bias
+        if self.temperature != 1.0:
+            logits /= self.temperature
+        probs = softmax(logits, axis=-1)
         self._cache = (x2d, probs, arr.shape)
         return probs.reshape(arr.shape[:-1] + (self.num_experts,))
 
@@ -92,10 +98,10 @@ class Router(Module):
         g = grad.reshape(-1, self.num_experts)
         # Softmax Jacobian-vector product with temperature scaling.
         dlogits = probs * (g - np.sum(g * probs, axis=1, keepdims=True)) / self.temperature
-        self.W.grad += x2d.T @ dlogits
+        self.W.grad += np.dot(x2d.T, dlogits)
         if self.use_bias:
             self.b.grad += dlogits.sum(axis=0)
-        dx = dlogits @ self.W.data.T
+        dx = np.dot(dlogits, self.W.data.T)
         return dx.reshape(in_shape)
 
     def get_config(self):

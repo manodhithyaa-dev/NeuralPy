@@ -30,21 +30,124 @@ class SGD(Optimizer):
         self.nesterov = bool(nesterov)
 
     def _update(self, name, param, grad, state):
+        data = param.data
+        chunk = max(1024, (1 << 20) // max(1, getattr(grad, "dtype", np.float64).itemsize))
+        buf = state.get("momentum_buffer") if self.momentum != 0.0 else None
+        use_chunked = (
+            getattr(grad, "dtype", None) is not None
+            and np.issubdtype(grad.dtype, np.floating)
+            and isinstance(data, np.ndarray)
+            and isinstance(grad, np.ndarray)
+            and data.shape == grad.shape
+            and data.flags.c_contiguous
+            and grad.flags.c_contiguous
+            and (buf is None or (isinstance(buf, np.ndarray) and buf.shape == data.shape and buf.flags.c_contiguous))
+            and data.size >= chunk
+        )
+        if use_chunked:
+            size = data.size
+            pf = data.reshape(-1)
+            gf = grad.reshape(-1)
+            lr = self.lr
+            if self.momentum != 0.0:
+                if buf is None:
+                    buf = np.empty_like(grad)
+                    bf = buf.reshape(-1)
+                    tmp = np.empty(min(chunk, size), dtype=grad.dtype)
+                    momentum = self.momentum
+                    nesterov = self.nesterov
+                    for start in range(0, size, chunk):
+                        stop = min(start + chunk, size)
+                        tc = tmp[: stop - start]
+                        gs = gf[start:stop]
+                        bs = bf[start:stop]
+                        ps = pf[start:stop]
+                        # First momentum step stores a copy of the gradient.
+                        np.copyto(bs, gs)
+                        if nesterov:
+                            np.multiply(bs, momentum, out=tc)
+                            tc += gs
+                            if lr == 1.0:
+                                ps -= tc
+                            else:
+                                tc *= lr
+                                ps -= tc
+                        elif lr == 1.0:
+                            ps -= bs
+                        else:
+                            np.multiply(bs, lr, out=tc)
+                            ps -= tc
+                else:
+                    bf = buf.reshape(-1)
+                    tmp = np.empty(min(chunk, size), dtype=grad.dtype)
+                    momentum = self.momentum
+                    nesterov = self.nesterov
+                    dampening = self.dampening
+                    one_minus_dampening = 1.0 - dampening
+                    for start in range(0, size, chunk):
+                        stop = min(start + chunk, size)
+                        tc = tmp[: stop - start]
+                        gs = gf[start:stop]
+                        bs = bf[start:stop]
+                        ps = pf[start:stop]
+                        bs *= momentum
+                        if dampening == 0.0:
+                            bs += gs
+                        else:
+                            np.multiply(gs, one_minus_dampening, out=tc)
+                            bs += tc
+                        if nesterov:
+                            np.multiply(bs, momentum, out=tc)
+                            tc += gs
+                            if lr == 1.0:
+                                ps -= tc
+                            else:
+                                tc *= lr
+                                ps -= tc
+                        elif lr == 1.0:
+                            ps -= bs
+                        else:
+                            np.multiply(bs, lr, out=tc)
+                            ps -= tc
+                if state.get("momentum_buffer") is None:
+                    state["momentum_buffer"] = buf
+                return
+            else:
+                tmp = np.empty(min(chunk, size), dtype=grad.dtype)
+                for start in range(0, size, chunk):
+                    stop = min(start + chunk, size)
+                    tc = tmp[: stop - start]
+                    gs = gf[start:stop]
+                    ps = pf[start:stop]
+                    if lr == 1.0:
+                        ps -= gs
+                    else:
+                        np.multiply(gs, lr, out=tc)
+                        ps -= tc
+                return
+
         if self.momentum != 0.0:
             buf = state.get("momentum_buffer")
             if buf is None:
                 buf = grad.copy()
             else:
                 buf *= self.momentum
-                buf += (1.0 - self.dampening) * grad
+                if self.dampening == 0.0:
+                    buf += grad
+                else:
+                    buf += (1.0 - self.dampening) * grad
             state["momentum_buffer"] = buf
             if self.nesterov:
-                update = grad + self.momentum * buf
+                update = buf * self.momentum
+                update += grad
             else:
                 update = buf
         else:
             update = grad
-        param.data -= self.lr * update
+        if self.lr == 1.0:
+            param.data -= update
+        else:
+            param.data -= self.lr * update
 
     def get_config(self):
         cfg = super().get_config()

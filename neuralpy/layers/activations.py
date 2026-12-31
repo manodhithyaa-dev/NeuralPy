@@ -68,6 +68,32 @@ class Tanh(Layer):
         return self.out
 
     def backward(self, grad):
+        out = self.out
+        # ``grad * (1 - out**2)`` allocates two large temporaries.  Chunking
+        # the same elementwise operation keeps the scratch buffer in cache and
+        # avoids those full-size intermediates while preserving every value.
+        if (
+            isinstance(grad, np.ndarray)
+            and grad.shape == out.shape
+            and grad.flags.c_contiguous
+            and out.flags.c_contiguous
+            and out.size > 65536
+        ):
+            res = np.empty(grad.shape, dtype=np.result_type(grad, out))
+            gf = grad.reshape(-1)
+            of = out.reshape(-1)
+            rf = res.reshape(-1)
+            size = gf.size
+            chunk = 65536
+            tmp = np.empty(chunk, dtype=out.dtype)
+            for start in range(0, size, chunk):
+                stop = min(start + chunk, size)
+                tc = tmp[: stop - start]
+                oslice = of[start:stop]
+                np.multiply(oslice, oslice, out=tc)
+                np.subtract(1.0, tc, out=tc)
+                np.multiply(gf[start:stop], tc, out=rf[start:stop])
+            return res
         return grad * (1.0 - self.out ** 2)
 
     def get_config(self):
@@ -106,6 +132,36 @@ class GELU(Layer):
     def forward(self, x, training=None):
         arr = _as_float(x)
         self.x = arr
+        chunk = max(4096, (1 << 19) // max(8, arr.dtype.itemsize))
+        if arr.flags.c_contiguous and arr.size > chunk * 2:
+            out_dtype = np.result_type(arr, np.float64)
+            out = np.empty(arr.shape, dtype=out_dtype)
+            tanh_out = np.empty(arr.shape, dtype=out_dtype)
+            af = arr.reshape(-1)
+            of = out.reshape(-1)
+            tf = tanh_out.reshape(-1)
+            size = arr.size
+            raw = np.empty(min(chunk, size), dtype=arr.dtype)
+            u = np.empty(min(chunk, size), dtype=out_dtype)
+            half = np.empty(min(chunk, size), dtype=arr.dtype)
+            for start in range(0, size, chunk):
+                stop = min(start + chunk, size)
+                n = stop - start
+                rc = raw[:n]
+                uc = u[:n]
+                hc = half[:n]
+                ac = af[start:stop]
+                tslice = tf[start:stop]
+                np.power(ac, 3, out=rc)
+                rc *= self._A
+                rc += ac
+                np.multiply(rc, self._C, out=uc)
+                np.tanh(uc, out=tslice)
+                np.multiply(ac, 0.5, out=hc)
+                np.add(tslice, 1.0, out=uc)
+                np.multiply(hc, uc, out=of[start:stop])
+            self.tanh_u = tanh_out
+            return out
         u = self._C * (arr + self._A * arr ** 3)
         self.tanh_u = np.tanh(u)
         return 0.5 * arr * (1.0 + self.tanh_u)
@@ -113,6 +169,54 @@ class GELU(Layer):
     def backward(self, grad):
         x = self.x
         t = self.tanh_u
+        if (
+            isinstance(grad, np.ndarray)
+            and grad.shape == x.shape
+            and grad.flags.c_contiguous
+            and x.flags.c_contiguous
+            and t.flags.c_contiguous
+            and x.size > 131072
+        ):
+            out_dtype = np.result_type(grad, t)
+            res = np.empty(grad.shape, dtype=out_dtype)
+            xf = x.reshape(-1)
+            tf = t.reshape(-1)
+            gf = grad.reshape(-1)
+            rf = res.reshape(-1)
+            size = xf.size
+            chunk = 32768
+            xbuf = np.empty(min(chunk, size), dtype=x.dtype)
+            dbuf = np.empty(min(chunk, size), dtype=t.dtype)
+            rbuf = np.empty(min(chunk, size), dtype=t.dtype)
+            coef = 3.0 * self._A
+            for start in range(0, size, chunk):
+                stop = min(start + chunk, size)
+                n = stop - start
+                xc = xf[start:stop]
+                tc = tf[start:stop]
+                gc = gf[start:stop]
+                xb = xbuf[:n]
+                db = dbuf[:n]
+                rb = rbuf[:n]
+                # du_dx = C * (1 + 3*A*x**2), matching the original dtype
+                # promotion (intermediate in x.dtype, product in float64).
+                np.multiply(xc, xc, out=xb)
+                xb *= coef
+                xb += 1.0
+                np.multiply(xb, self._C, out=db)
+                # one_minus = 1 - t**2
+                np.multiply(tc, tc, out=rb)
+                np.subtract(1.0, rb, out=rb)
+                # right = (0.5 * x) * one_minus * du_dx
+                np.multiply(xc, 0.5, out=xb)
+                np.multiply(xb, rb, out=rb)
+                rb *= db
+                # left = 0.5 * (1 + t), dy_dx = left + right
+                np.add(tc, 1.0, out=db)
+                db *= 0.5
+                db += rb
+                np.multiply(gc, db, out=rf[start:stop])
+            return res
         du_dx = self._C * (1.0 + 3.0 * self._A * x ** 2)
         dy_dx = 0.5 * (1.0 + t) + 0.5 * x * (1.0 - t ** 2) * du_dx
         return grad * dy_dx

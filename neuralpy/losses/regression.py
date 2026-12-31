@@ -17,8 +17,9 @@ class MSE(Loss):
         p, t = align_regression_targets(pred, y, "MSE")
         diff = p - t
         loss = float(np.mean(diff ** 2))
-        grad = 2.0 * diff / diff.size
-        return loss, grad
+        diff *= 2.0
+        diff /= diff.size
+        return loss, diff
 
     def get_config(self):
         return {}
@@ -33,8 +34,9 @@ class MAE(Loss):
         p, t = align_regression_targets(pred, y, "MAE")
         diff = p - t
         loss = float(np.mean(np.abs(diff)))
-        grad = np.sign(diff) / diff.size
-        return loss, grad
+        np.sign(diff, out=diff)
+        diff /= diff.size
+        return loss, diff
 
     def get_config(self):
         return {}
@@ -54,10 +56,19 @@ class Huber(Loss):
         diff = p - t
         abs_d = np.abs(diff)
         quad = abs_d <= self.delta
-        loss_elem = np.where(quad, 0.5 * diff ** 2, self.delta * (abs_d - 0.5 * self.delta))
-        loss = float(np.mean(loss_elem))
-        grad_elem = np.where(quad, diff, self.delta * np.sign(diff))
-        return loss, grad_elem / diff.size
+        quad_loss = diff ** 2
+        quad_loss *= 0.5
+        abs_d -= 0.5 * self.delta
+        abs_d *= self.delta
+        np.copyto(abs_d, quad_loss, where=quad)
+        loss = float(np.mean(abs_d))
+        # Reuse ``quad`` values for the gradient before mutating ``diff``.
+        quad_grad = diff.copy()
+        np.sign(diff, out=diff)
+        diff *= self.delta
+        np.copyto(diff, quad_grad, where=quad)
+        diff /= diff.size
+        return loss, diff
 
     def get_config(self):
         return {"delta": self.delta}

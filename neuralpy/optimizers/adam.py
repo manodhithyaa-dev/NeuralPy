@@ -47,6 +47,9 @@ class Adam(Optimizer):
         self.amsgrad = bool(amsgrad)
 
     def _update(self, name, param, grad, state):
+        self._adam_update(name, param, grad, state, decay_factor=1.0)
+
+    def _adam_update(self, name, param, grad, state, decay_factor: float = 1.0):
         beta1, beta2 = self.betas
         step = int(state.get("step", 0)) + 1
         state["step"] = step
@@ -55,23 +58,114 @@ class Adam(Optimizer):
         if m is None:
             m = np.zeros_like(param.data)
             v = np.zeros_like(param.data)
-        m *= beta1
-        m += (1.0 - beta1) * grad
-        v *= beta2
-        v += (1.0 - beta2) * grad * grad
         state["exp_avg"] = m
         state["exp_avg_sq"] = v
         bias1 = 1.0 - beta1 ** step
         bias2 = 1.0 - beta2 ** step
+        sqrt_bias2 = np.sqrt(bias2)
+        offset = self.eps * sqrt_bias2
+        scale = self.lr * sqrt_bias2 / bias1
+
+        vmax = None
+        update_max = False
         if self.amsgrad:
             vmax = state.get("max_exp_avg_sq")
-            vmax = v.copy() if vmax is None else np.maximum(vmax, v)
-            state["max_exp_avg_sq"] = vmax
-            denom = np.sqrt(vmax) / np.sqrt(bias2) + self.eps
-            update = (m / bias1) / denom
+            update_max = vmax is not None
+
+        data = param.data
+        # Cache-blocked elementwise updates: processing ~1 MiB slices keeps
+        # all five working arrays hot in L2/L3, avoids a full-size temporary
+        # allocation and is bit-for-bit identical to the full-array pass
+        # sequence because every operation is elementwise.
+        chunk = max(1024, (1 << 20) // max(1, getattr(grad, "dtype", np.float64).itemsize))
+        use_chunked = (
+            getattr(grad, "dtype", None) is not None
+            and np.issubdtype(grad.dtype, np.floating)
+            and isinstance(data, np.ndarray)
+            and isinstance(grad, np.ndarray)
+            and isinstance(m, np.ndarray)
+            and isinstance(v, np.ndarray)
+            and (vmax is None or isinstance(vmax, np.ndarray))
+            and data.shape == grad.shape == m.shape == v.shape
+            and (vmax is None or vmax.shape == data.shape)
+            and data.flags.c_contiguous
+            and grad.flags.c_contiguous
+            and m.flags.c_contiguous
+            and v.flags.c_contiguous
+            and (vmax is None or vmax.flags.c_contiguous)
+            and data.size >= chunk
+        )
+        if use_chunked:
+            if self.amsgrad and vmax is None:
+                vmax = np.empty_like(v)
+                state["max_exp_avg_sq"] = vmax
+            size = data.size
+            tmp = np.empty(min(chunk, size), dtype=grad.dtype)
+            pf = data.reshape(-1)
+            mf = m.reshape(-1)
+            vf = v.reshape(-1)
+            gf = grad.reshape(-1)
+            vmaxf = None if vmax is None else vmax.reshape(-1)
+            one_minus_beta1 = 1.0 - beta1
+            one_minus_beta2 = 1.0 - beta2
+            use_decay = decay_factor != 1.0
+            for start in range(0, size, chunk):
+                stop = min(start + chunk, size)
+                tc = tmp[: stop - start]
+                gs = gf[start:stop]
+                ms = mf[start:stop]
+                vs = vf[start:stop]
+                ps = pf[start:stop]
+                np.multiply(gs, one_minus_beta1, out=tc)
+                ms *= beta1
+                ms += tc
+                np.multiply(gs, one_minus_beta2, out=tc)
+                tc *= gs
+                vs *= beta2
+                vs += tc
+                if vmaxf is not None:
+                    vmaxs = vmaxf[start:stop]
+                    if update_max:
+                        np.maximum(vmaxs, vs, out=vmaxs)
+                    else:
+                        np.copyto(vmaxs, vs)
+                    np.sqrt(vmaxs, out=tc)
+                else:
+                    np.sqrt(vs, out=tc)
+                tc += offset
+                np.divide(ms, tc, out=tc)
+                tc *= scale
+                if use_decay:
+                    ps *= decay_factor
+                ps -= tc
+            return
+
+        # General fallback (small arrays, non-contiguous views or unusual
+        # dtypes): same math with one full-size scratch buffer.
+        tmp = np.multiply(grad, 1.0 - beta1)
+        m *= beta1
+        m += tmp
+        np.multiply(grad, 1.0 - beta2, out=tmp)
+        tmp *= grad
+        v *= beta2
+        v += tmp
+        if self.amsgrad:
+            if vmax is None:
+                vmax = v.copy()
+                state["max_exp_avg_sq"] = vmax
+            else:
+                np.maximum(vmax, v, out=vmax)
+            np.sqrt(vmax, out=tmp)
         else:
-            update = (m / bias1) / (np.sqrt(v / bias2) + self.eps)
-        param.data -= self.lr * update
+            np.sqrt(v, out=tmp)
+        # (m / bias1) / (sqrt(v) / sqrt(bias2) + eps)
+        #   == m * (lr * sqrt(bias2) / bias1) / (sqrt(v) + eps * sqrt(bias2))
+        tmp += offset
+        np.divide(m, tmp, out=tmp)
+        tmp *= scale
+        if decay_factor != 1.0:
+            param.data *= decay_factor
+        param.data -= tmp
 
     def get_config(self):
         cfg = super().get_config()

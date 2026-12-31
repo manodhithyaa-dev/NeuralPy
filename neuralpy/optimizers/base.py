@@ -228,7 +228,9 @@ class Optimizer:
             eligible.append((name, p, g))
         for name, p, g in eligible:
             if self._coupled_weight_decay and self.weight_decay > 0.0 and p.decay:
-                g = g + self.weight_decay * p.data
+                decay_grad = np.multiply(p.data, self.weight_decay)
+                decay_grad += g
+                g = decay_grad
             state = self.state.setdefault(name, {})
             self._update(name, p, g, state)
             if p.mask is not None:

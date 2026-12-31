@@ -1,0 +1,59 @@
+{
+  "benchmark": "optimization_stage3",
+  "timestamp_utc": "2026-12-31T04:59:56Z",
+  "environment": {
+    "python": "3.14.4",
+    "numpy": "2.5.5",
+    "platform": "Linux-7.0.0-48-generic-x86_64-with-glibc2.43",
+    "machine": "x86_64",
+    "processor": null,
+    "cpu_count": 16
+  },
+  "label": "stage3",
+  "moe": {
+    "settings": {
+      "tokens": 1024,
+      "repeats": 5
+    },
+    "run": {
+      "tokens": 1024,
+      "experts": 8,
+      "top_k": 2,
+      "forward_backward_ms": 4.245746800188499,
+      "samples_per_s": 241182.54059675374,
+      "group_assignments_4096x2_64experts_ms": 0.36088540000491776,
+      "num_groups": 64
+    }
+  },
+  "parallel": {
+    "run": {
+      "single_predict_ms": 2.33715933336498,
+      "single_predict_samples_per_s": 876277.4410640391,
+      "inference_thread": [
+        {
+          "workers": 2,
+          "ms": 2.5925290001396206,
+          "samples_per_s": 789962.2337453911
+        },
+        {
+          "workers": 4,
+          "ms": 2.3242380002557184,
+          "samples_per_s": 881149.004437013
+        }
+      ],
+      "data_parallel_thread": [
+        {
+          "workers": 2,
+          "train_s": 0.01971588200012775,
+          "samples_per_s": 103875.64705381833
+        },
+        {
+          "workers": 4,
+          "train_s": 0.03529735800020717,
+          "samples_per_s": 58021.33972712575
+        }
+      ]
+    }
+  },
+  "elapsed_s": 0.14799738500005333
+}

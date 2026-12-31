@@ -23,11 +23,38 @@ def group_assignments(topk_indices, num_experts: int):
         raise ValueError(f"topk_indices must be 2-D (tokens, top_k), got shape {idx.shape}")
     if idx.size and (idx.min() < 0 or idx.max() >= num_experts):
         raise ValueError(f"expert indices out of range [0, {num_experts})")
+    if idx.size == 0:
+        return []
+    if not np.issubdtype(idx.dtype, np.integer):
+        groups = []
+        for expert_id in range(num_experts):
+            tokens, slots = np.nonzero(idx == expert_id)
+            if tokens.size:
+                groups.append((expert_id, tokens.astype(np.intp), slots.astype(np.intp)))
+        return groups
+    # Stable argsort of the flattened (token, slot) assignments groups each
+    # expert in ascending expert order while preserving row-major order within
+    # each group (tokens ascending, then slots ascending), matching
+    # ``np.nonzero(idx == expert_id)`` without scanning the array once per
+    # expert.  NumPy's stable integer sort is linear-time radix sort.
+    flat = idx.reshape(-1)
+    order = np.argsort(flat, kind="stable")
+    sorted_vals = flat[order]
+    boundaries = np.flatnonzero(sorted_vals[1:] != sorted_vals[:-1]) + 1
+    starts = np.concatenate((np.zeros(1, dtype=np.intp), boundaries))
+    ends = np.concatenate((boundaries, np.array([flat.size], dtype=np.intp)))
+    top_k = idx.shape[1]
     groups = []
-    for expert_id in range(num_experts):
-        tokens, slots = np.nonzero(idx == expert_id)
-        if tokens.size:
-            groups.append((expert_id, tokens.astype(np.intp), slots.astype(np.intp)))
+    for start, end in zip(starts.tolist(), ends.tolist()):
+        positions = order[start:end]
+        expert_id = int(sorted_vals[start])
+        if top_k == 1:
+            tokens = positions.astype(np.intp, copy=False)
+            slots = np.zeros(tokens.shape, dtype=np.intp)
+        else:
+            tokens = (positions // top_k).astype(np.intp, copy=False)
+            slots = (positions % top_k).astype(np.intp, copy=False)
+        groups.append((expert_id, tokens, slots))
     return groups
 
 
@@ -105,7 +132,10 @@ def sparse_dispatch_backward(grad, cache, experts):
         tok, slot, g = entry["tok"], entry["slot"], entry["gates"]
         g_tok = grad[tok]
         dgates[tok, slot] = np.sum(g_tok * entry["out"], axis=1)
-        dx_sub = experts[entry["expert"]].backward(g[:, None] * g_tok)
+        # ``grad[tok]`` is a fancy-index copy, so scaling it in place is safe
+        # and avoids allocating another (sub-batch, features) array.
+        g_tok *= g[:, None]
+        dx_sub = experts[entry["expert"]].backward(g_tok)
         dx_sub = np.asarray(dx_sub)
         if dx_sub.shape != (tok.size, dx_shape[1]):
             raise ValueError(

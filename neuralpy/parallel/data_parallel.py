@@ -146,7 +146,10 @@ class DataParallelRunner:
         return {name: np.array(value, copy=True) for name, value in self.model.state_dict().items()}
 
     def _sync_replicas(self) -> dict:
-        state = self._state_copy()
+        # Thread replicas read these master views only while loading them (the
+        # load copies into replica storage), so the extra snapshot copy is
+        # unnecessary.
+        state = self.model.state_dict()
         for replica in self._replicas:
             replica.load_state_dict(state, strict=True)
         return state
@@ -187,7 +190,7 @@ class DataParallelRunner:
 
             results = self._backend.execute(task, items)
         else:
-            state = self._state_copy()
+            state = self.model.state_dict()
             items = [(state, xs, ys) for xs, ys in shards]
             results = self._backend.execute(worker_shard_gradients, items)
         return weights, results

@@ -31,9 +31,10 @@ class AdamW(Adam):
         return super().step(target)
 
     def _update(self, name, param, grad, state):
+        factor = 1.0
         if self.weight_decay > 0.0 and param.decay:
-            param.data *= 1.0 - self.lr * self.weight_decay
-        super()._update(name, param, grad, state)
+            factor = 1.0 - self.lr * self.weight_decay
+        self._adam_update(name, param, grad, state, decay_factor=factor)
 
 
 __all__ = ["AdamW"]

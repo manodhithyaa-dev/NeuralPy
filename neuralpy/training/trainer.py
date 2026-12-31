@@ -402,11 +402,8 @@ class Trainer:
         model.train()
         n = X.shape[0]
         order = self.rng.permutation(n) if self.shuffle else np.arange(n)
-        batches = [order[i : i + self.batch_size] for i in range(0, n, self.batch_size)]
-        groups = [
-            batches[i : i + self.gradient_accumulation_steps]
-            for i in range(0, len(batches), self.gradient_accumulation_steps)
-        ]
+        batch_size = self.batch_size
+        num_batches = (n + batch_size - 1) // batch_size
         params = model.parameters()
         epoch_total = 0.0
         epoch_data = 0.0
@@ -415,6 +412,66 @@ class Trainer:
         aux_seen = False
         reg_seen = False
         step = 0
+        clip_norm = self.clip_norm
+        clip_value = self.clip_value
+        batch_callbacks = self._batch_callbacks
+        optimizer = self.optimizer
+        parallel = self.parallel
+
+        if self.gradient_accumulation_steps == 1 and parallel is None:
+            # Common single-micro-batch path: avoid allocating batch/group
+            # index lists, avoid the nested group loop and avoid copying the
+            # loss gradient just to multiply it by a scale of 1.0.
+            needs_cast = (
+                not np.issubdtype(X.dtype, np.floating)
+                and X.dtype != np.int64
+                and not np.issubdtype(X.dtype, np.integer)
+            )
+            for batch, start in enumerate(range(0, n, batch_size), 1):
+                stop = min(start + batch_size, n)
+                idx = order[start:stop]
+                xb = X[idx]
+                yb = y[idx]
+                if needs_cast:
+                    xb = xb.astype(np.float64)
+                model.zero_grad()
+                out = model.forward(xb, training=True)
+                data_loss, grad = model.compute_loss(out, yb)
+                model.backward(np.asarray(grad))
+                aux = float(model.total_auxiliary_loss())
+                reg = float(model.regularization_loss(add_grads=True))
+                total = float(data_loss) + aux + reg
+                group_size = int(idx.shape[0])
+                if clip_norm is not None:
+                    clip_grad_norm_(params, clip_norm)
+                if clip_value is not None:
+                    clip_grad_value_(params, clip_value)
+                optimizer.step(model)
+                step = batch
+                epoch_total += total * group_size
+                epoch_data += float(data_loss) * group_size
+                epoch_aux += aux * group_size
+                epoch_reg += reg * group_size
+                if aux != 0.0:
+                    aux_seen = True
+                if reg != 0.0:
+                    reg_seen = True
+                if batch_callbacks:
+                    logs = {"batch": step, "num_batches": num_batches, "loss": float(total), "size": group_size}
+                    for cb in batch_callbacks:
+                        cb.on_batch_end(self, logs)
+            logs = {"loss": epoch_total / n, "data_loss": epoch_data / n}
+            if aux_seen:
+                logs["aux_loss"] = epoch_aux / n
+            if reg_seen:
+                logs["reg_loss"] = epoch_reg / n
+            return logs
+
+        batches = [order[i : i + batch_size] for i in range(0, n, batch_size)]
+        groups = [
+            batches[i : i + self.gradient_accumulation_steps]
+            for i in range(0, len(batches), self.gradient_accumulation_steps)
+        ]
         for group in groups:
             group_size = int(sum(len(idx) for idx in group))
             model.zero_grad()
@@ -423,9 +480,9 @@ class Trainer:
             for idx in group:
                 xb = X[idx]
                 yb = y[idx]
-                if self.parallel is not None:
+                if parallel is not None:
                     scale = len(idx) / group_size
-                    stats = self.parallel.accumulate_gradients(xb, yb, scale=scale)
+                    stats = parallel.accumulate_gradients(xb, yb, scale=scale)
                     group_data += float(stats["data_loss"]) * scale
                     group_aux += float(stats["aux_loss"]) * scale
                     continue
@@ -439,11 +496,11 @@ class Trainer:
                 group_aux += float(model.total_auxiliary_loss()) * scale
             reg = float(model.regularization_loss(add_grads=True))
             total = group_data + group_aux + reg
-            if self.clip_norm is not None:
-                clip_grad_norm_(params, self.clip_norm)
-            if self.clip_value is not None:
-                clip_grad_value_(params, self.clip_value)
-            self.optimizer.step(model)
+            if clip_norm is not None:
+                clip_grad_norm_(params, clip_norm)
+            if clip_value is not None:
+                clip_grad_value_(params, clip_value)
+            optimizer.step(model)
             step += len(group)
             epoch_total += total * group_size
             epoch_data += group_data * group_size
@@ -451,9 +508,9 @@ class Trainer:
             epoch_reg += reg * group_size
             aux_seen = aux_seen or group_aux != 0.0
             reg_seen = reg_seen or reg != 0.0
-            if self._batch_callbacks:
-                logs = {"batch": step, "num_batches": len(batches), "loss": float(total), "size": group_size}
-                for cb in self._batch_callbacks:
+            if batch_callbacks:
+                logs = {"batch": step, "num_batches": num_batches, "loss": float(total), "size": group_size}
+                for cb in batch_callbacks:
                     cb.on_batch_end(self, logs)
         logs = {"loss": epoch_total / n, "data_loss": epoch_data / n}
         if aux_seen:
