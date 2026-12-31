@@ -15,9 +15,16 @@ local Docker matrix Python 3.9.25–3.14.11 with NumPy 1.24.0–2.6.0.
 > tests), all 8 examples, clean wheel/sdist smoke tests, and baseline-vs-final
 > numerical equivalence checks. Benchmarks show **1.76×–2.57×** workload step
 > speedups, **40%–52%** lower first-step peak memory, and **66%–92%** lower
-> steady peak memory. Release artifacts are published to TestPyPI; production
-> PyPI publication is intentionally disabled by the `ENABLE_PRODUCTION_PYPI`
-> repository-variable guard. See [CHANGELOG.md](CHANGELOG.md),
+> steady peak memory. Release artifacts are published to TestPyPI as
+> `neuralpy-framework==1.0.2`; production PyPI publication was skipped by the
+> `ENABLE_PRODUCTION_PYPI` repository-variable guard. The Release workflow
+> passed the build/validation and TestPyPI jobs. A subsequent CI run exposed
+> NumPy 1.24-specific GELU chunked-path dtype promotion and BLAS-layout
+> rounding assertions in the new tests; those were fixed on `main` (commit
+> `209ea11`) and all 9 Python/NumPy matrix jobs plus the package job passed,
+> while the immutable TestPyPI `1.0.2` artifact predates that follow-up fix.
+> A fresh virtual environment installed and functionally verified the TestPyPI
+> artifacts (`pip check` clean). See [CHANGELOG.md](CHANGELOG.md),
 > [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md),
 > [docs/RELEASE_GUIDE.md](docs/RELEASE_GUIDE.md) and
 > [docs/benchmarks.md](docs/benchmarks.md). Sections below are historical

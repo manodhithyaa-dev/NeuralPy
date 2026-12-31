@@ -153,7 +153,7 @@ CI (`.github/workflows/ci.yml`) keeps Python 3.9 pinned to `ubuntu-22.04`
 | Item | Status |
 | --- | --- |
 | Python 3.14.4 / NumPy 2.5.5 local (1.0.2) | 875 passed; 8/8 examples; compatibility smoke OK |
-| Python 3.9–3.14 / NumPy matrix (1.0.2) | CI matrix configured for the release commit; 1.0.1 historical matrix passed all 9 combinations |
+| Python 3.9–3.14 / NumPy matrix (1.0.2) | Passed on `main` commit `209ea11`: all 9 Python/NumPy matrix jobs plus the package job (the tag artifact itself predates the follow-up NumPy 1.24 test fix documented in the changelog) |
 | `.npz` save/load and legacy NumPyForge metadata | Verified |
 | Legacy Iris fixture load (`load_model_weights`) | Verified |
 | Wheel build (`neuralpy_framework-1.0.2-py3-none-any.whl`) | Verified locally and by the release build workflow |
