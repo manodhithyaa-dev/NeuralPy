@@ -89,7 +89,7 @@ jobs:
           resolved_numpy = np.__version__
           print("Python", __import__("sys").version.split()[0], "NumPy", resolved_numpy)
           assert nf.__name__ == "neuralpy"
-          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.2"
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "2.0.0rc1"
 
           # Dense construction, forward propagation, training and prediction.
           rng = np.random.default_rng(0)
@@ -147,7 +147,7 @@ jobs:
               np.testing.assert_array_equal(all_neg_inf, np.zeros((1, 2)))
 
           # Public API exports.
-          assert len(nf.__all__) == 249
+          assert len(nf.__all__) == 292
           missing = [name for name in nf.__all__ if not hasattr(nf, name)]
           assert not missing, missing
           for name in nf.__all__:
@@ -199,7 +199,7 @@ jobs:
 
           assert nf.__name__ == "neuralpy"
           assert "site-packages" in nf.__file__, nf.__file__
-          assert metadata.version("neuralpy-framework") == nf.__version__ == "1.0.2"
+          assert metadata.version("neuralpy-framework") == nf.__version__ == "2.0.0rc1"
 
           # Dense construction, forward propagation, training and inference.
           rng = np.random.default_rng(0)
@@ -258,7 +258,7 @@ jobs:
               np.testing.assert_array_equal(all_neg_inf, np.zeros((1, 2)))
 
           # Public API exports.
-          assert len(nf.__all__) == 249
+          assert len(nf.__all__) == 292
           assert all(hasattr(nf, name) for name in nf.__all__)
           for sub in (
               "core", "layers", "losses", "optimizers", "architectures", "moe",
