@@ -312,14 +312,17 @@ class TestDenseFastPaths:
         expected_dW = x2d.T @ g2d
         expected_db = g2d.sum(axis=0)
 
+        # ``np.dot`` and ``@`` may select different BLAS layouts for
+        # non-contiguous views, so compare with dtype-appropriate tolerances.
+        rtol, atol = (1e-5, 1e-6) if dtype is np.float32 else (1e-12, 1e-12)
         layer.zero_grad()
         got_out = layer.forward(X, training=True)
         got_dx = layer.backward(grad)
         assert got_out.dtype == expected_out.dtype and got_dx.dtype == expected_dx.dtype
-        np.testing.assert_allclose(got_out, expected_out.reshape(9, n_out), rtol=0.0, atol=0.0)
-        np.testing.assert_allclose(got_dx, expected_dx.reshape(9, n_in), rtol=0.0, atol=0.0)
-        np.testing.assert_allclose(layer.W.grad, expected_dW, rtol=0.0, atol=0.0)
-        np.testing.assert_allclose(layer.b.grad, expected_db, rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(got_out, expected_out.reshape(9, n_out), rtol=rtol, atol=atol)
+        np.testing.assert_allclose(got_dx, expected_dx.reshape(9, n_in), rtol=rtol, atol=atol)
+        np.testing.assert_allclose(layer.W.grad, expected_dW, rtol=rtol, atol=atol)
+        np.testing.assert_allclose(layer.b.grad, expected_db, rtol=rtol, atol=atol)
 
         # Non-zero existing grad takes the accumulation fallback.
         prior = rng.normal(size=(n_in, n_out)).astype(dtype)
@@ -327,8 +330,8 @@ class TestDenseFastPaths:
         layer.b.grad[...] = 0.0
         layer.forward(X, training=True)
         layer.backward(grad)
-        np.testing.assert_allclose(layer.W.grad, prior + expected_dW, rtol=0.0, atol=0.0)
-        np.testing.assert_allclose(layer.b.grad, expected_db, rtol=0.0, atol=0.0)
+        np.testing.assert_allclose(layer.W.grad, prior + expected_dW, rtol=rtol, atol=atol)
+        np.testing.assert_allclose(layer.b.grad, expected_db, rtol=rtol, atol=atol)
 
     def test_dense_mixed_bias_dtype_preserves_promotion(self):
         rng = np.random.default_rng(14)

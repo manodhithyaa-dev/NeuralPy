@@ -134,32 +134,44 @@ class GELU(Layer):
         self.x = arr
         chunk = max(4096, (1 << 19) // max(8, arr.dtype.itemsize))
         if arr.flags.c_contiguous and arr.size > chunk * 2:
-            out_dtype = np.result_type(arr, np.float64)
+            # Probe the exact promotion rules of the installed NumPy release
+            # (pre-2.0 value-based scalar casting differs from NEP 50), so the
+            # chunked path returns the same dtypes/values as the direct path.
+            probe = arr.reshape(-1)[:1]
+            probe_raw = probe + self._A * probe ** 3
+            probe_u = self._C * probe_raw
+            probe_t = np.tanh(probe_u)
+            probe_half = 0.5 * probe
+            probe_sum = 1.0 + probe_t
+            probe_out = probe_half * probe_sum
+            out_dtype = probe_out.dtype
             out = np.empty(arr.shape, dtype=out_dtype)
-            tanh_out = np.empty(arr.shape, dtype=out_dtype)
+            tanh_out = np.empty(arr.shape, dtype=probe_t.dtype)
             af = arr.reshape(-1)
             of = out.reshape(-1)
             tf = tanh_out.reshape(-1)
             size = arr.size
-            raw = np.empty(min(chunk, size), dtype=arr.dtype)
-            u = np.empty(min(chunk, size), dtype=out_dtype)
-            half = np.empty(min(chunk, size), dtype=arr.dtype)
+            raw = np.empty(min(chunk, size), dtype=probe_raw.dtype)
+            u = np.empty(min(chunk, size), dtype=probe_u.dtype)
+            half = np.empty(min(chunk, size), dtype=probe_half.dtype)
+            total = np.empty(min(chunk, size), dtype=probe_sum.dtype)
             for start in range(0, size, chunk):
                 stop = min(start + chunk, size)
                 n = stop - start
                 rc = raw[:n]
                 uc = u[:n]
                 hc = half[:n]
+                sc = total[:n]
                 ac = af[start:stop]
                 tslice = tf[start:stop]
                 np.power(ac, 3, out=rc)
-                rc *= self._A
-                rc += ac
+                np.multiply(rc, self._A, out=rc)
+                np.add(rc, ac, out=rc)
                 np.multiply(rc, self._C, out=uc)
                 np.tanh(uc, out=tslice)
                 np.multiply(ac, 0.5, out=hc)
-                np.add(tslice, 1.0, out=uc)
-                np.multiply(hc, uc, out=of[start:stop])
+                np.add(tslice, 1.0, out=sc)
+                np.multiply(hc, sc, out=of[start:stop])
             self.tanh_u = tanh_out
             return out
         u = self._C * (arr + self._A * arr ** 3)

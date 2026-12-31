@@ -7,6 +7,16 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 The current version is declared in [`pyproject.toml`](pyproject.toml) and exposed
 as `neuralpy.__version__`.
 
+## [Unreleased]
+
+### Fixed
+
+- The `GELU` chunked forward path now derives its accumulator dtypes from the
+  installed NumPy promotion rules, matching the direct path on NumPy 1.24 as
+  well as NumPy 2.x while preserving values and dtype behavior.
+- Dense fast-path regression tests now use dtype-appropriate tolerances where
+  `np.dot` and `@` can select different BLAS layouts for non-contiguous views.
+
 ## [1.0.2] — 2026-12-31
 
 Performance-focused patch release on top of `1.0.1`. It preserves every public
